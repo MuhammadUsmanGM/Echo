@@ -52,12 +52,12 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/MuhammadUsmanGM/Echo-Neural-Interface"
+    "url": "git+https://github.com/MuhammadUsmanGM/Echo.git"
   },
   "bugs": {
-    "url": "https://github.com/MuhammadUsmanGM/Echo-Neural-Interface/issues"
+    "url": "https://github.com/MuhammadUsmanGM/Echo/issues"
   },
-  "homepage": "https://github.com/MuhammadUsmanGM/Echo-Neural-Interface#readme",
+  "homepage": "https://github.com/MuhammadUsmanGM/Echo#readme",
   "author": "Muhammad Usman",
   "license": "MIT",
   "engines": {
