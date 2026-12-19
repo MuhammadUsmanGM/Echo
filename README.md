@@ -1,119 +1,75 @@
-<div align="center">
+# Echo AI Agent
 
-# 🤖 Echo AI Agent
+A desktop AI assistant with voice input. Echo runs as an Electron app, lets you switch between model providers, and can open apps, search the web, manage files, and run shell commands when you ask it to.
 
-### *The Ultimate JARVIS-Inspired Neural Interface*
+2,159 npm downloads (as of 19 Dec 2026).
 
 [![npm version](https://img.shields.io/npm/v/echo-ai-agent.svg?style=flat-square)](https://www.npmjs.com/package/echo-ai-agent)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](https://opensource.org/licenses/MIT)
 [![Node Version](https://img.shields.io/node/v/echo-ai-agent.svg?style=flat-square)](https://nodejs.org)
-[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey?style=flat-square)](https://github.com/MuhammadUsmanGM/Echo-Neural-Interface)
 
-**Emerald Intelligence • Privacy-First • Holographic UI • Multi-Model Brain**
+## Features
 
-[Features](#-features) • [Installation](#-installation) • [Usage](#-usage) • [Voice Engines](#-voice-engines) • [Documentation](#-documentation) • [Commands](#-commands)
+- **Voice input and output:** Browser speech recognition, Whisper in the cloud, or Whisper running locally. Silence detection stops recording when you finish speaking.
+- **Choice of model:** Google Gemini, OpenAI, Anthropic Claude, or DeepSeek, switchable in settings.
+- **Local memory:** Conversation history is stored locally and can be cleared with `echo memory`.
+- **System actions:** Open apps, search the web, manage files, and run shell commands through function calling.
+- **Reminders and plugins:** Scheduled reminders from the CLI, plus a plugin command to manage or generate extra capabilities.
+- **Optional start on boot:** Off by default, toggle with `echo startup`.
+- **Global hotkey:** `Ctrl + Shift + E` brings the window up.
 
-</div>
-
----
-
-## ✨ Features
-
-### 🎨 **Holographic Emerald Interface**
-
-- **State-of-the-Art Visuals**: A stunning, liquid-morphic core with real-time neural connection animations.
-- **Dynamic Physics**: 2,000+ particles reacting to your voice with frequency-band separation (Bass/Mid).
-- **Glassmorphic HUD**: High-fidelity sci-fi framing with animated scanning lines and radar pings.
-- **Global Hotkeys**: Summon your agent instantly with `Ctrl + Shift + E`.
-
-### 🧠 **Multi-Model Intelligence**
-
-- **Adaptable Brains**: Switch between **Google Gemini**, **OpenAI GPT-4o**, **Anthropic Claude**, and **DeepSeek**.
-- **Contextual Memory**: Locally encrypted conversational history that allows Echo to learn about you while keeping your data private.
-- **Function Calling**: Seamless system integration—open apps, search the web, manage files, and execute shell commands.
-
-### 🎙️ **Voice Engine Excellence**
-
-- **Hybrid STT Layer**: Choose between **Browser API** (Fast/Free), **Whisper Cloud** (Top Accuracy), and **Whisper Local** (100% Private, Free).
-- **Neural TTS**: High-fidelity speech synthesis with multiple premium voice profiles.
-- **VAD Intelligence**: Smart silence detection that automatically transcribes audio once you finish speaking.
-
-### 🛡️ **Privacy & Performance**
-
-- **Local-First Design**: Echo respects your hardware. Choose to run manually or enable "Neural Hook" (Start on Boot).
-- **Data Sovereignty**: Encrypted local persistence for all personal memories and configuration data.
-- **Lightweight Footprint**: Optimized resource management ensures low RAM usage even on modest devices.
-
----
-
-## 🚀 Installation
-
-### Quick Install (Recommended)
+## Installation
 
 ```bash
 npm install -g echo-ai-agent
 ```
 
-### From Source
+From source:
 
 ```bash
-git clone https://github.com/MuhammadUsmanGM/Echo-Neural-Interface.git
+git clone https://github.com/MuhammadUsmanGM/Echo.git
 cd Echo
 npm install
 ```
 
----
+## Usage
 
-## 📖 Usage
-
-### Zero-Friction Setup
-
-Echo features an automated holographic onboarding wizard:
+First-time setup:
 
 ```bash
 echo setup
 ```
 
-The wizard will securely configure:
-1.  **AI Brain**: Your choice of provider (Gemini, OpenAI, Claude, DeepSeek).
-2.  **Voice Engine**: Select from Browser, Cloud Whisper, or Local Whisper.
-3.  **Digital Identity**: Your name and personalization preferences.
-4.  **Startup Preference**: Opt-in or opt-out of "Neural Hook" (Boot Start).
+The wizard asks for your model provider and API key, voice engine, name, and whether Echo should start on boot.
 
-### Launch Echo
+Launch:
 
 ```bash
 echo start
 ```
 
-### Documentation Hub
-
-Launch the premium local documentation portal with automated port management:
+Local documentation:
 
 ```bash
 echo docs
 ```
 
----
+## Voice engines
 
-## 🎙️ Voice Engines
+| Engine | Where it runs | Cost | Requirement |
+|--------|---------------|------|-------------|
+| Browser API | Browser | Free | None |
+| Whisper Cloud | Cloud | Paid | OpenAI API key |
+| Whisper Local | Your machine | Free | One-time binary setup |
 
-| Level | Engine | Privacy | Cost | Requirement |
-|-------|--------|---------|------|-------------|
-| **01** | **Browser API** | Limited | Free | None |
-| **02** | **Whisper Cloud**| Cloud | Paid | OpenAI API Key |
-| **03** | **Whisper Local**| **Total** | **Free** | One-time Binary Setup |
-
----
-
-## 🎯 Command Reference
+## Commands
 
 | Command | Action |
 |---------|--------|
-| `echo start` | Launch the Holographic HUD interface |
-| `echo setup` | Interactive neural configuration wizard |
+| `echo start` | Launch the Echo interface |
+| `echo setup` | Interactive setup wizard |
 | `echo config` | Main hub for themes, voice, and system settings |
-| `echo docs` | Launches the Emerald Documentation Hub |
+| `echo docs` | Open the local documentation |
 | `echo update` | Update Echo to the latest version |
 | `echo update --check` | Check for updates without installing |
 | `echo reminders` | Manage scheduled tasks and reminders |
@@ -123,55 +79,24 @@ echo docs
 | `echo memory` | Manage or clear your local conversational history |
 | `echo plugins` | Manage, enable, or generate new AI capabilities |
 
----
-
-## 🔌 Framework Structure
+## Project structure
 
 ```text
 Echo/
-├── cli.js                 # Central Command Router
-├── main/
-│   ├── main.js           # Electron Core Process
-│   └── preload.js        # Secure IPC Bridge
-├── services/
-│   ├── whisper.js        # Local/Cloud Voice Intelligence
-│   ├── gemini.js         # Neural Reasoning Engine
-│   └── system.js         # OS-Level Action Suite
-├── utils/
-│   └── branding.js       # Emerald Green Visual Identity
-├── echo-docs/            # React-based Documentation Portal
-└── ui/
-    ├── index.html        # Glassmorphic Markup
-    ├── style.css         # Holographic CSS System
-    └── renderer.js       # Particle Physics & Visuals
+├── cli.js          # CLI entry point
+├── main/           # Electron main process and preload
+├── services/       # Voice (Whisper), model providers, system actions
+├── utils/          # Shared helpers
+├── echo-docs/      # Documentation site
+└── ui/             # Interface (HTML, CSS, renderer)
 ```
 
----
+## Contributing
 
-## 🤝 Contributing
+Fork the repo, create a branch, commit your change, and open a pull request.
 
-Contributions are what make the open-source community an amazing place to learn, inspire, and create.
+## License
 
-1.  **Fork the Project**
-2.  **Create your Feature Branch** (`git checkout -b feature/AmazingFeature`)
-3.  **Commit your Changes** (`git commit -m 'Add some AmazingFeature'`)
-4.  **Push to the Branch** (`git push origin feature/AmazingFeature`)
-5.  **Open a Pull Request**
+MIT. See `LICENSE`.
 
----
-
-## 📝 License
-
-Distributed under the **MIT License**. See `LICENSE` for more information.
-
----
-
-<div align="center">
-
-**Made with ❤️ by Muhammad Usman**
-
-⭐ Star this repo if you find it helpful!
-
-[Report Bug](https://github.com/MuhammadUsmanGM/Echo-Neural-Interface/issues) • [Request Feature](https://github.com/MuhammadUsmanGM/Echo-Neural-Interface/issues) • [Documentation](https://github.com/MuhammadUsmanGM/Echo-Neural-Interface#docs)
-
-</div>
+Built by [Muhammad Usman](https://github.com/MuhammadUsmanGM). Bug reports and feature requests: [GitHub issues](https://github.com/MuhammadUsmanGM/Echo/issues).
