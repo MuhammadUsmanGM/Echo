@@ -1,4 +1,4 @@
-# Echo AI Agent
+# desktop-ai-assistant (formerly Echo)
 
 A desktop AI assistant with voice input. Echo runs as an Electron app, lets you switch between model providers, and can open apps, search the web, manage files, and run shell commands when you ask it to.
 
@@ -27,8 +27,8 @@ npm install -g echo-ai-agent
 From source:
 
 ```bash
-git clone https://github.com/MuhammadUsmanGM/Echo.git
-cd Echo
+git clone https://github.com/MuhammadUsmanGM/desktop-ai-assistant.git
+cd desktop-ai-assistant
 npm install
 ```
 
