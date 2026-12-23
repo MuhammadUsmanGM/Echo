@@ -1,7 +1,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { exec } = require('child_process');
+const { execFile } = require('child_process');
 const chalk = require('chalk');
 
 const PREFERRED_PORTS = [1138, 1139, 1140, 1141];
@@ -28,25 +28,40 @@ const MIME_TYPES = {
 
 function startServer(portIndex = 0) {
   if (portIndex >= PREFERRED_PORTS.length) {
-    console.log(chalk.red('\n❌ Unable to find an available port for the Documentation Hub.'));
+    console.log(chalk.red('\nNo port is available for the local docs.'));
     console.log(chalk.gray('Checked ports: ' + PREFERRED_PORTS.join(', ')));
     return;
   }
 
   const PORT = PREFERRED_PORTS[portIndex];
 
-  if (!fs.existsSync(DOCS_DIR)) {
-    console.log(chalk.red('\n❌ Documentation build not found!'));
-    console.log(chalk.gray('Please build the docs first by running:'));
-    console.log(chalk.cyan('  cd echo-docs && npm install && npm run build\n'));
-    return;
-  }
+  const index = path.join(DOCS_DIR, 'index.html');
+  const hasSite = fs.existsSync(index);
+  const readme = path.join(__dirname, '..', 'README.md');
 
   const server = http.createServer((req, res) => {
-    let filePath = path.join(DOCS_DIR, req.url === '/' ? 'index.html' : req.url);
-    if (!fs.existsSync(filePath)) {
-      filePath = path.join(DOCS_DIR, 'index.html');
+    let requestedPath;
+    try {
+      requestedPath = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    } catch {
+      res.writeHead(400).end();
+      return;
     }
+
+    if (!hasSite) {
+      fs.readFile(readme, (error, data) => {
+        if (error) res.writeHead(404).end('Documentation is unavailable.');
+        else res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }).end(data);
+      });
+      return;
+    }
+
+    let filePath = path.resolve(DOCS_DIR, '.' + requestedPath);
+    if (filePath !== DOCS_DIR && !filePath.startsWith(DOCS_DIR + path.sep)) {
+      res.writeHead(403).end();
+      return;
+    }
+    if (!fs.statSync(filePath, { throwIfNoEntry: false })?.isFile()) filePath = index;
 
     const extname = String(path.extname(filePath)).toLowerCase();
     const contentType = MIME_TYPES[extname] || 'application/octet-stream';
@@ -71,17 +86,21 @@ function startServer(portIndex = 0) {
     }
   });
 
-  server.listen(PORT, () => {
-    const url = `http://localhost:${PORT}`;
-    console.log(chalk.cyan.bold('\n📚 Echo Documentation Hub'));
+  server.listen(PORT, '127.0.0.1', () => {
+    const url = `http://127.0.0.1:${PORT}`;
+    console.log(chalk.cyan.bold('\nEcho docs'));
     console.log(chalk.white(`  Server running at: ${chalk.underline(url)}`));
     if (PORT !== PREFERRED_PORTS[0]) {
       console.log(chalk.yellow(`  (Port ${PREFERRED_PORTS[0]} was occupied)`));
     }
     console.log(chalk.gray('  Press Ctrl+C to stop the server.\n'));
 
-    const openCmd = process.platform === 'win32' ? 'start' : process.platform === 'darwin' ? 'open' : 'xdg-open';
-    exec(`${openCmd} ${url}`);
+    const launch = process.platform === 'win32'
+      ? ['cmd.exe', ['/c', 'start', '', url]]
+      : [process.platform === 'darwin' ? 'open' : 'xdg-open', [url]];
+    execFile(...launch, (error) => {
+      if (error) console.log(chalk.gray('Open the address above in your browser.'));
+    });
   });
 }
 

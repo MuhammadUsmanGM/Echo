@@ -1,43 +1,38 @@
-/**
- * AI Models Configuration
- * Defines supported providers, models, and their defaults.
- */
-
 const AI_MODELS = {
     google: {
         name: 'Google Gemini',
-        defaultModel: 'gemini-2.5-flash-lite',
+        defaultModel: 'gemini-3.5-flash-lite',
         models: [
-            { id: 'gemini-2.5-flash-lite', name: 'Gemini 2.5 Flash Lite (Free Tier)' },
-            { id: 'gemini-2.0-flash-lite', name: 'Gemini 2.0 Flash Lite (Fastest)' },
-            { id: 'gemini-1.5-flash', name: 'Gemini 1.5 Flash (Balanced)' },
-            { id: 'gemini-1.5-pro', name: 'Gemini 1.5 Pro (Most Intelligent)' }
-        ]
+            { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite' },
+            { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash' }
+        ],
+        legacy: ['gemini-2.5-flash-lite', 'gemini-2.0-flash-lite', 'gemini-1.5-flash', 'gemini-1.5-pro']
     },
     openai: {
         name: 'OpenAI',
-        defaultModel: 'gpt-4o-mini',
+        defaultModel: 'gpt-6-luna',
         models: [
-            { id: 'gpt-4o-mini', name: 'GPT-4o Mini (Fast)' },
-            { id: 'gpt-4o', name: 'GPT-4o (Powerful)' },
-            { id: 'o1-mini', name: 'o1 Mini (Reasoning)' }
-        ]
+            { id: 'gpt-6-luna', name: 'GPT-6 Luna' }
+        ],
+        legacy: ['gpt-4o-mini', 'gpt-4o', 'o1-mini']
     },
     anthropic: {
         name: 'Anthropic',
-        defaultModel: 'claude-3-5-haiku-latest',
+        defaultModel: 'claude-haiku-5-5',
         models: [
-            { id: 'claude-3-5-haiku-latest', name: 'Claude 3.5 Haiku (Speed)' },
-            { id: 'claude-3-5-sonnet-latest', name: 'Claude 3.5 Sonnet (Premium)' }
-        ]
+            { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' },
+            { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' }
+        ],
+        legacy: ['claude-3-5-haiku-latest', 'claude-3-5-sonnet-latest']
     },
     deepseek: {
         name: 'DeepSeek',
-        defaultModel: 'deepseek-chat',
+        defaultModel: 'deepseek-flash',
         models: [
-            { id: 'deepseek-chat', name: 'DeepSeek Chat (V3)' },
-            { id: 'deepseek-reasoner', name: 'DeepSeek Reasoner (R1)' }
-        ]
+            { id: 'deepseek-flash', name: 'DeepSeek Flash' },
+            { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro' }
+        ],
+        legacy: ['deepseek-chat', 'deepseek-reasoner']
     }
 };
 

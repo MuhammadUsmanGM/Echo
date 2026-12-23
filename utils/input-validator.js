@@ -14,6 +14,7 @@ class InputValidator {
     this.safeCommands = [
       'screenshot',
       'system_info',
+      'date_time',
       'web_search',
       'create_folder',
       'write_file',

@@ -9,12 +9,13 @@ const { exec } = require('child_process');
  * Supports cron-like scheduling and one-time reminders
  */
 class Scheduler {
-    constructor() {
+    constructor({ runInBackground = false } = {}) {
         this.schedulerDir = path.join(os.homedir(), '.echo-memory');
         this.tasksFile = path.join(this.schedulerDir, 'scheduled-tasks.json');
         this.tasks = [];
         this.intervals = new Map();
         this.init();
+        if (runInBackground) this.startScheduler();
     }
 
     init() {
@@ -22,7 +23,6 @@ class Scheduler {
             fs.mkdirSync(this.schedulerDir, { recursive: true });
         }
         this.loadTasks();
-        this.startScheduler();
     }
 
     /**
@@ -167,6 +167,7 @@ class Scheduler {
      * Check for tasks that need to run
      */
     checkAndRunTasks() {
+        this.loadTasks();
         const now = new Date();
 
         this.tasks.forEach(task => {
@@ -381,97 +382,32 @@ class Scheduler {
      */
     parseNaturalTime(input) {
         const now = new Date();
-        const lower = input.toLowerCase();
-
-        // "in X minutes"
-        if (lower.includes('in') && lower.includes('minute')) {
-            const minutes = parseInt(lower.match(/\d+/)[0]);
-            return {
-                schedule: `every ${minutes} minutes`,
-                recurring: false
-            };
+        const time = input.trim().toLowerCase();
+        const duration = time.match(/^in (\d+) (minutes?|hours?)$/);
+        if (duration) {
+            const unit = duration[2].startsWith('hour') ? 3600000 : 60000;
+            return { schedule: new Date(now.getTime() + Number(duration[1]) * unit).toISOString(), recurring: false };
         }
 
-        // "in X hours"
-        if (lower.includes('in') && lower.includes('hour')) {
-            const hours = parseInt(lower.match(/\d+/)[0]);
-            const targetTime = new Date(now.getTime() + hours * 3600000);
-            return {
-                schedule: targetTime.toISOString(),
-                recurring: false
-            };
+        const match = time.match(/^(?:(tomorrow|daily|every day) )?(?:at )?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/);
+        if (!match) throw new Error('Enter a time such as "in 15 minutes", "at 3pm", or "tomorrow at 9am".');
+
+        const [, day, hour, minute = '0', meridiem] = match;
+        const hours = Number(hour);
+        const minutes = Number(minute);
+        if (minutes > 59 || (meridiem ? hours < 1 || hours > 12 : hours > 23)) {
+            throw new Error('Enter a valid time.');
         }
+        const hour24 = meridiem ? hours % 12 + (meridiem === 'pm' ? 12 : 0) : hours;
 
-        // "at HH:MM" or "at Hpm/am"
-        if (lower.includes('at')) {
-            const timeMatch = lower.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
-            if (timeMatch) {
-                let hours = parseInt(timeMatch[1]);
-                const minutes = timeMatch[2] ? parseInt(timeMatch[2]) : 0;
-                const meridiem = timeMatch[3];
-
-                if (meridiem === 'pm' && hours < 12) hours += 12;
-                if (meridiem === 'am' && hours === 12) hours = 0;
-
-                const schedule = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
-                
-                // Check if it's recurring (daily)
-                const recurring = lower.includes('daily') || lower.includes('every day');
-                
-                return {
-                    schedule: recurring ? `daily ${schedule}` : schedule,
-                    recurring: recurring
-                };
-            }
+        if (day === 'tomorrow') {
+            now.setDate(now.getDate() + 1);
+            now.setHours(hour24, minutes, 0, 0);
+            return { schedule: now.toISOString(), recurring: false };
         }
-
-        // "tomorrow at HH:MM"
-        if (lower.includes('tomorrow')) {
-            const timeMatch = lower.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
-            if (timeMatch) {
-                let hours = parseInt(timeMatch[1]);
-                const minutes = timeMatch[2] ? parseInt(timeMatch[2]) : 0;
-                const meridiem = timeMatch[3];
-
-                if (meridiem === 'pm' && hours < 12) hours += 12;
-                if (meridiem === 'am' && hours === 12) hours = 0;
-
-                const tomorrow = new Date(now);
-                tomorrow.setDate(tomorrow.getDate() + 1);
-                tomorrow.setHours(hours, minutes, 0, 0);
-
-                return {
-                    schedule: tomorrow.toISOString(),
-                    recurring: false
-                };
-            }
-        }
-
-        // "daily at HH:MM"
-        if (lower.includes('daily') || lower.includes('every day')) {
-            const timeMatch = lower.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
-            if (timeMatch) {
-                let hours = parseInt(timeMatch[1]);
-                const minutes = timeMatch[2] ? parseInt(timeMatch[2]) : 0;
-                const meridiem = timeMatch[3];
-
-                if (meridiem === 'pm' && hours < 12) hours += 12;
-                if (meridiem === 'am' && hours === 12) hours = 0;
-
-                const schedule = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
-                
-                return {
-                    schedule: `daily ${schedule}`,
-                    recurring: true
-                };
-            }
-        }
-
-        // Default: 1 hour from now
-        return {
-            schedule: new Date(now.getTime() + 3600000).toISOString(),
-            recurring: false
-        };
+        const clockTime = `${String(hour24).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+        const recurring = day === 'daily' || day === 'every day';
+        return { schedule: recurring ? `daily ${clockTime}` : clockTime, recurring };
     }
 }
 

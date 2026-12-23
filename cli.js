@@ -2,7 +2,6 @@
 
 const { program } = require('commander');
 const chalk = require('chalk');
-const path = require('path');
 const { spawn } = require('child_process');
 const fs = require('fs');
 
@@ -10,54 +9,43 @@ const packageJson = require('./package.json');
 const setupWizard = require('./scripts/setup-wizard');
 const ConfigManager = require('./scripts/config-manager');
 
-const { getLogo } = require('./utils/branding');
-
-const config = new ConfigManager();
-
-// ASCII Art Banner
-const banner = getLogo();
-
 program
   .name('echo-ai')
-  .description('A premium JARVIS-inspired AI assistant for your desktop')
+  .description('Echo is a desktop assistant you can speak or type to.')
   .version(packageJson.version);
 
 program
   .command('start')
-  .description('Launch Echo AI Agent')
+  .description('Open Echo')
   .option('-d, --debug', 'Run in debug mode')
-  .action((options) => {
+  .action(async (options) => {
+    const config = new ConfigManager();
     // Check if configured
     if (!config.get('configured')) {
-      console.log(chalk.yellow('⚠️  Echo is not configured yet. Running setup wizard...\n'));
-      setupWizard.run().then(() => {
-        launchEcho(options.debug);
-      });
-    } else {
-      console.log(banner);
-      launchEcho(options.debug);
+      await setupWizard.run();
     }
+    launchEcho(options.debug);
   });
 
 program
   .command('setup')
-  .description('Run the interactive setup wizard')
+  .description('Set up Echo')
   .action(async () => {
-    // Logo is printed by setupWizard.run() - no need to print here
     await setupWizard.run();
   });
 
 program
   .command('config')
-  .description('Manage Echo configuration')
+  .description('Open Echo settings')
   .option('-l, --list', 'List all configuration')
-  .option('-s, --set <key> <value>', 'Set a configuration value')
+  .option('-s, --set <key-and-value...>', 'Set a configuration value')
   .option('-g, --get <key>', 'Get a configuration value')
   .option('-r, --reset', 'Reset to default configuration')
   .option('--clear-memory', 'Clear all conversation memory')
   .option('--enable-startup', 'Enable Echo start on boot')
   .option('--disable-startup', 'Disable Echo start on boot')
   .action(async (options) => {
+    const config = new ConfigManager();
     const listConfig = () => {
       console.log(chalk.cyan('\n📋 Current Configuration:\n'));
       const c = config.store;
@@ -75,7 +63,7 @@ program
       console.log(chalk.yellow('\n👤 Personalization'));
       console.log(`  ${chalk.bold('Echo calls you:')} ${c.userName || 'Friend'}`);
 
-      console.log(chalk.yellow('\n🤖 AI Intelligence'));
+      console.log(chalk.yellow('\n🤖 AI models'));
       const AI_MODELS = require('./scripts/ai-models');
       const provider = c.aiProvider || 'google';
       const providerName = AI_MODELS[provider] ? AI_MODELS[provider].name : provider;
@@ -83,14 +71,8 @@ program
       console.log(`  ${chalk.bold('Active Model:')} ${c.model || 'Default'}`);
       
       console.log(chalk.yellow('\n🔑 Credentials'));
-      // Use config.get to go through secure storage interceptor
-      const secureStorage = require('./scripts/secure-storage');
-      const storage = new secureStorage();
-      const currentKey = storage.getApiKey(provider) || '(Not Set)';
-      // Show only first 4 chars for security
-      const maskedKey = currentKey !== '(Not Set)' && currentKey.length > 8
-        ? `${currentKey.substring(0, 4)}...****`
-        : currentKey;
+      const currentKey = config.getApiKey(provider);
+      const maskedKey = currentKey ? 'Configured' : '(Not Set)';
       console.log(`  ${chalk.bold('API Key:')} ${maskedKey}`);
       
       console.log(chalk.yellow('\n🧩 Plugins'));
@@ -105,11 +87,17 @@ program
     if (options.list) {
       listConfig();
     } else if (options.set) {
-      const [key, value] = options.set;
+      if (options.set.length < 2) throw new Error('Usage: echo-ai config --set <key> <value>');
+      const [key, ...parts] = options.set;
+      const rawValue = parts.join(' ');
+      const current = config.get(key);
+      const value = typeof current === 'boolean' && ['true', 'false'].includes(rawValue)
+        ? rawValue === 'true' : rawValue;
+      require('./utils/input-validator').getValidator().validateConfig(key, value);
       config.set(key, value);
       console.log(chalk.green(`✓ Set ${key} = ${value}`));
     } else if (options.get) {
-      const value = config.get(options.get);
+      const value = options.get === 'apiKeys' ? '[hidden]' : config.get(options.get);
       console.log(chalk.cyan(`${options.get}: ${value}`));
     } else if (options.reset) {
       config.clear();
@@ -118,7 +106,7 @@ program
       const MemoryManager = require('./scripts/memory-manager');
       const memory = new MemoryManager();
       memory.clearMemory();
-      console.log(chalk.green('✓ All conversational memory has been cleared, sir.'));
+      console.log(chalk.green('✓ Conversation history cleared.'));
     } else if (options.enableStartup) {
       config.set('startOnBoot', true);
       console.log(chalk.green('✓ Echo will now start automatically on boot.'));
@@ -127,10 +115,10 @@ program
       console.log(chalk.yellow('⚠️  Echo will no longer start on boot.'));
     } else {
       // Interactive Mode
-      const inquirer = require('inquirer');
+      const inquirer = require('inquirer').default;
 
       const mainMenu = async () => {
-        console.log(chalk.cyan.bold('\n⚙️  Echo Configuration Management\n'));
+        console.log(chalk.cyan.bold('\n⚙️  Echo settings\n'));
 
         const { action } = await inquirer.prompt([
           {
@@ -142,16 +130,16 @@ program
               { name: '📋 View Current Configuration', value: 'list', short: 'View Config' },
               { name: '🎨 Appearance Settings', value: 'appearance', short: 'Appearance' },
               { name: '👤 Personalization', value: 'personalization', short: 'Personalization' },
-              { name: '🤖 AI Intelligence', value: 'ai', short: 'AI Settings' },
+              { name: '🤖 AI models', value: 'ai', short: 'AI Settings' },
               { name: '🎙️  Voice Settings', value: 'voice', short: 'Voice' },
               { name: '🧠 Memory Management', value: 'memory', short: 'Memory' },
               { name: '🧩 Plugin Management', value: 'plugins', short: 'Plugins' },
-              { name: '⌨️  Workflow Macros', value: 'workflows', short: 'Workflows' },
+              { name: '⌨️  Workflows', value: 'workflows', short: 'Workflows' },
               { name: '🚀 Startup Settings', value: 'startup', short: 'Startup' },
               { name: '🔄 Auto-Update Settings', value: 'autoupdate', short: 'Auto-Update' },
               { name: '🔔 Notification Settings', value: 'notify', short: 'Notifications' },
               new inquirer.Separator('───'),
-              { name: '📚 Documentation Hub', value: 'docs', short: 'Docs' },
+              { name: '📚 Documentation', value: 'docs', short: 'Docs' },
               { name: '⚠️  Reset All Settings', value: 'reset', short: 'Reset' },
               new inquirer.Separator(),
               { name: '❌ Exit', value: 'exit', short: 'Exit' }
@@ -181,14 +169,14 @@ program
                 name: 'theme',
                 message: 'Select Theme:',
                 choices: [
-                  { name: '🔵 Cyan  (Classic JARVIS)', value: 'cyan', short: 'Cyan' },
-                  { name: '🟣 Purple  (Royal)', value: 'purple', short: 'Purple' },
-                  { name: '🟢 Green  (Matrix)', value: 'green', short: 'Green' },
-                  { name: '🟡 Gold  (Iron Man)', value: 'gold', short: 'Gold' },
-                  { name: '🔴 Red  (Cyberpunk)', value: 'red', short: 'Red' },
-                  { name: '🔷 Blue  (Ocean)', value: 'blue', short: 'Blue' }
+                  { name: '🔵 Cyan', value: 'cyan', short: 'Cyan' },
+                  { name: '🟣 Purple', value: 'purple', short: 'Purple' },
+                  { name: '🟢 Green', value: 'green', short: 'Green' },
+                  { name: '🟡 Gold', value: 'gold', short: 'Gold' },
+                  { name: '🔴 Red', value: 'red', short: 'Red' },
+                  { name: '🔷 Blue', value: 'blue', short: 'Blue' }
                 ],
-                default: ['cyan', 'purple', 'green', 'gold', 'red', 'blue'].indexOf(config.get('theme')) || 0,
+                default: config.get('theme'),
                 pageSize: 6,
                 loop: false
               },
@@ -201,7 +189,7 @@ program
                   { name: '💻 Medium  (Balanced)', value: 'medium', short: 'Medium' },
                   { name: '🖥️  Large  (Full View)', value: 'large', short: 'Large' }
                 ],
-                default: ['small', 'medium', 'large'].indexOf(config.get('size')) || 1,
+                default: config.get('size'),
                 pageSize: 3,
                 loop: false
               }
@@ -236,17 +224,17 @@ program
                 name: 'voiceProvider',
                 message: 'Select Voice Recognition Engine:',
                 choices: [
-                  { name: '🌐 Browser API  (Native, Fast, Free)', value: 'browser', short: 'Browser API' },
-                  { name: '☁️  Whisper Cloud  (Best Accuracy, OpenAI Key)', value: 'whisper', short: 'Whisper Cloud' },
-                  { name: '🏠 Whisper Local  (Privacy, Offline)', value: 'whisper-local', short: 'Whisper Local' }
+                  { name: '🌐 Browser speech recognition', value: 'browser', short: 'Browser API' },
+                  { name: '☁️  Whisper Cloud (OpenAI API key)', value: 'whisper', short: 'Whisper Cloud' },
+                  { name: '🏠 Whisper Local (whisper.cpp)', value: 'whisper-local', short: 'Whisper Local' }
                 ],
-                default: ['browser', 'whisper', 'whisper-local'].indexOf(config.get('voiceProvider')) || 0,
+                default: config.get('voiceProvider'),
                 pageSize: 3,
                 loop: false
               }
             ]);
 
-            if (voiceProvider === 'whisper' && (!config.get('apiKeys') || !config.get('apiKeys').openai)) {
+            if (voiceProvider === 'whisper' && !config.getApiKey('openai') && !process.env.OPENAI_API_KEY) {
               console.log(chalk.yellow('\n⚠️  Whisper Cloud requires an OpenAI API key.\n'));
               const { openAIKey } = await inquirer.prompt([
                 {
@@ -380,7 +368,7 @@ program
                     value: m.id,
                     short: m.name
                 })),
-                default: providerData.models.findIndex(m => m.id === config.get('model')) || 0,
+                default: config.get('model') || providerData.defaultModel,
                 pageSize: Math.min(providerData.models.length, 8),
                 loop: false
               }
@@ -402,7 +390,7 @@ program
             ]);
             if (resetConfirm.sure) {
                 config.clear();
-                console.log(chalk.green('\n✓ System reset to factory defaults.'));
+                console.log(chalk.green('\n✓ Settings reset.'));
             }
             break;
 
@@ -462,7 +450,7 @@ program
   .action(() => {
     console.log(chalk.cyan('\n🎨 Available Themes:\n'));
     const themes = {
-      'cyan': { color: '#00f2ff', description: 'Classic JARVIS (Default)' },
+      'cyan': { color: '#00f2ff', description: 'Cyan' },
       'purple': { color: '#a855f7', description: 'Royal Purple' },
       'green': { color: '#00ff88', description: 'Matrix Green' },
       'gold': { color: '#ffd700', description: 'Iron Man Gold' },
@@ -486,12 +474,13 @@ program
   .option('-d, --disable', 'Disable conversational memory')
   .option('-s, --search <query>', 'Search conversation history')
   .action((options) => {
+    const config = new ConfigManager();
     const MemoryManager = require('./scripts/memory-manager');
     const memory = new MemoryManager();
 
     if (options.clear) {
       memory.clearMemory();
-      console.log(chalk.green('✓ All conversational memory has been cleared, sir.'));
+      console.log(chalk.green('✓ Conversation history cleared.'));
     } else if (options.enable) {
       config.set('memoryEnabled', true);
       console.log(chalk.green('✓ Conversational memory is now enabled.'));
@@ -580,10 +569,11 @@ program
   .option('-e, --enable', 'Enable Echo start on boot')
   .option('-d, --disable', 'Disable Echo start on boot')
   .action((options) => {
+    const config = new ConfigManager();
     if (options.enable) {
       config.set('startOnBoot', true);
       console.log(chalk.green('✓ Echo will now start automatically when you log in.'));
-      console.log(chalk.gray('Note: This takes effect on your next system restart.'));
+      console.log(chalk.gray('Launch Echo once to apply this setting before your next login.'));
     } else if (options.disable) {
       config.set('startOnBoot', false);
       console.log(chalk.yellow('⚠️  Echo will no longer start on boot.'));
@@ -601,7 +591,7 @@ program
   .command('info')
   .description('Display system and Echo information')
   .action(() => {
-    console.log(banner);
+    const config = new ConfigManager();
     console.log(chalk.cyan('📊 System Information:\n'));
     console.log(`  ${chalk.bold('Version:')} ${packageJson.version}`);
     console.log(`  ${chalk.bold('Node:')} ${process.version}`);
@@ -609,7 +599,7 @@ program
     console.log(`  ${chalk.bold('Architecture:')} ${process.arch}`);
     console.log(`  ${chalk.bold('Configured:')} ${config.get('configured') ? chalk.green('Yes') : chalk.red('No')}`);
     console.log(`  ${chalk.bold('Theme:')} ${config.get('theme') || 'cyan'}`);
-    console.log(`  ${chalk.bold('API Key Set:')} ${config.get('apiKey') ? chalk.green('Yes') : chalk.red('No')}`);
+    console.log(`  ${chalk.bold('API Key Set:')} ${config.getApiKey(config.get('aiProvider')) ? chalk.green('Yes') : chalk.red('No')}`);
 
     // Simple update check
     try {
@@ -630,12 +620,11 @@ program
   .description('Update Echo to the latest version')
   .option('--check', 'Only check for updates without installing')
   .action(async (options) => {
-    console.log(banner);
     const UpdateManager = require('./scripts/update-manager');
     const updater = new UpdateManager();
 
     if (options.check) {
-      const spinner = require('ora')('Checking for updates...').start();
+      const spinner = require('ora').default('Checking for updates...').start();
       const updateInfo = await updater.checkForUpdates();
       
       if (updateInfo.error) {
@@ -661,7 +650,7 @@ program
 
 program
   .command('docs')
-  .description('Launch the Echo local Documentation Hub')
+  .description('Open the local docs')
   .action(() => {
     const { startServer } = require('./scripts/docs-server');
     startServer();
@@ -678,7 +667,7 @@ program
     const PluginManager = require('./scripts/plugin-manager');
     const generator = require('./scripts/plugin-generator');
     const pm = new PluginManager();
-    const inquirer = require('inquirer');
+    const inquirer = require('inquirer').default;
     
     if (options.create) {
       await generator.run();
@@ -753,38 +742,49 @@ program
         }
       ]);
 
-      const ConfigManager = require('./scripts/config-manager');
       const config = new ConfigManager();
       config.set('plugins', answers.enabledPlugins);
       console.log(chalk.green('\n✓ Plugin configuration updated successfully!\n'));
     }
   });
 
-// Default action (no command) - show banner and quick help
 program.action(() => {
-  console.log(banner);
   console.log(chalk.gray('Run ') + chalk.cyan('echo-ai start') + chalk.gray(' to launch Echo'));
   console.log(chalk.gray('Run ') + chalk.cyan('echo-ai --help') + chalk.gray(' for more commands\n'));
 });
 
-program.parse(process.argv);
+program.parseAsync(process.argv).catch((error) => {
+  console.error(chalk.red(error.message));
+  process.exitCode = 1;
+});
 
 function launchEcho(debug = false) {
-  console.log(chalk.cyan('🚀 Launching Echo...\n'));
+  console.log('Opening Echo…');
   
   const electronPath = require('electron');
-  const appPath = path.join(__dirname, 'main', 'main.js');
+  const appPath = __dirname;
   
-  const args = [appPath];
-  if (debug) args.push('--inspect');
+  const args = debug ? ['--inspect', appPath] : [appPath];
+  if (process.platform === 'linux' && process.env.DISPLAY &&
+      (process.env.XDG_SESSION_TYPE === 'wayland' || process.env.WAYLAND_DISPLAY)) {
+    args.unshift('--ozone-platform=x11');
+  }
   
   const child = spawn(electronPath, args, {
     stdio: 'inherit',
     env: { ...process.env }
   });
   
+  child.on('error', (error) => {
+    console.error(chalk.red(`Could not launch Electron: ${error.message}`));
+    process.exitCode = 1;
+  });
+
   child.on('close', (code) => {
-    if (code !== 0) {
+    if (code) {
+      process.exitCode = code;
+    }
+    if (code) {
       console.log(chalk.red(`\n❌ Echo exited with code ${code}`));
     }
   });

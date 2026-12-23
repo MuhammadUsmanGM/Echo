@@ -19,8 +19,8 @@ const InputController = {
                 return resolve({ success: false, error: 'Invalid text input' });
             }
 
-            // Sanitize: remove null bytes and control characters that could break shell
-            const sanitizedText = text.replace(/[\0\x00-\x1f]/g, '').replace(/"/g, '\\"');
+            const sanitizedText = text.replace(/[\x00-\x1f]/g, '');
+            if (!sanitizedText) return resolve({ success: false, error: 'No text to type.' });
 
             if (platform === 'win32') {
                 // Windows: Use PowerShell to send keystrokes via WScript.Shell
@@ -33,12 +33,12 @@ const InputController = {
 
                 // Process first chunk, then type remaining chunks sequentially
                 const typeChunk = (chunk, callback) => {
-                    const psScript = `$wsh = New-Object -ComObject WScript.Shell; $wsh.SendKeys('${chunk}')`;
+                    const literalKeys = chunk.replace(/[+^%~(){}\[\]]/g, (character) => `{${character}}`);
+                    const escaped = literalKeys.replace(/'/g, "''");
+                    const psScript = `$wsh = New-Object -ComObject WScript.Shell; $wsh.SendKeys('${escaped}')`;
                     execFile('powershell', ['-NoProfile', '-NonInteractive', '-Command', psScript], (err) => {
-                        if (err) {
-                            console.error('InputController.type error:', err.message);
-                        }
-                        callback();
+                        callback(err);
+
                     });
                 };
 
@@ -46,7 +46,8 @@ const InputController = {
                 let currentChunk = 0;
                 const typeNextChunk = () => {
                     if (currentChunk < chunks.length) {
-                        typeChunk(chunks[currentChunk], () => {
+                        typeChunk(chunks[currentChunk], (error) => {
+                            if (error) return resolve({ success: false, error: error.message });
                             currentChunk++;
                             typeNextChunk();
                         });
@@ -59,7 +60,7 @@ const InputController = {
             } else if (platform === 'darwin') {
                 // macOS: Use osascript to simulate keystrokes
                 // AppleScript has limitations for special characters, so we handle basic text
-                const script = `tell application "System Events" to keystroke "${sanitizedText}"`;
+                const script = `tell application "System Events" to keystroke "${sanitizedText.replace(/["\\]/g, '\\$&')}"`;
                 execFile('osascript', ['-e', script], (err) => {
                     if (err) {
                         console.error('InputController.type error:', err.message);
@@ -93,6 +94,9 @@ const InputController = {
             }
 
             const normalizedKey = key.toLowerCase().trim();
+            if (!/^[a-z0-9_]+(?:\+[a-z0-9_]+)*$/.test(normalizedKey)) {
+                return resolve({ success: false, error: 'Use a key name or shortcut such as ctrl+c.' });
+            }
 
             if (platform === 'win32') {
                 // Windows: Map common keys to PowerShell SendKeys format
@@ -202,7 +206,8 @@ const InputController = {
                         const mod = modifierMap[parts[0]];
                         const k = keyMap[parts[1]] || parts[1];
                         if (mod) {
-                            script = `tell application "System Events" to keystroke "${k}" using ${mod} down`;
+                            const action = k.startsWith('key code') ? k : `keystroke "${k}"`;
+                            script = `tell application "System Events" to ${action} using ${mod} down`;
                         } else {
                             script = `tell application "System Events" to keystroke "${normalizedKey}"`;
                         }

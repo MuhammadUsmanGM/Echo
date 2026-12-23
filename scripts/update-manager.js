@@ -1,6 +1,6 @@
 const { execSync } = require('child_process');
 const chalk = require('chalk');
-const ora = require('ora');
+const ora = require('ora').default;
 const https = require('https');
 const packageJson = require('../package.json');
 
@@ -172,7 +172,7 @@ class UpdateManager {
      * Auto-update with user confirmation
      */
     async autoUpdate() {
-        const inquirer = require('inquirer');
+        const inquirer = require('inquirer').default;
         const updateInfo = await this.silentUpdateCheck();
 
         if (!updateInfo.available) {

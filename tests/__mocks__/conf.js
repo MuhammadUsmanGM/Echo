@@ -1,5 +1,5 @@
 // Mock conf module to avoid ESM issues
-module.exports = class Conf {
+class Conf {
   constructor(options = {}) {
     this.store = options.defaults || {};
     this.projectName = options.projectName || 'test';
@@ -10,7 +10,11 @@ module.exports = class Conf {
   }
 
   set(key, value) {
-    this.store[key] = value;
+    if (typeof key === 'object') {
+      Object.assign(this.store, key);
+    } else {
+      this.store[key] = value;
+    }
   }
 
   has(key) {
@@ -24,4 +28,6 @@ module.exports = class Conf {
   clear() {
     this.store = {};
   }
-};
+}
+
+module.exports = { default: Conf };

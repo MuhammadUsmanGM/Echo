@@ -1,32 +1,19 @@
+const AI_MODELS = require('../scripts/ai-models');
+const readEventStream = require('./event-stream');
+const desktopTool = require('./tool-schema');
 const https = require('https');
 const MemoryManager = require("../scripts/memory-manager");
 const ConfigManager = require("../scripts/config-manager");
 
 class DeepSeekBrain {
-    constructor(apiKey, customTools = [], modelName = "deepseek-chat") {
+    constructor(apiKey, customTools = [], modelName = AI_MODELS.deepseek.defaultModel) {
         this.apiKey = apiKey;
         this.modelName = modelName;
         this.memory = new MemoryManager();
         this.config = new ConfigManager();
         
         // DeepSeek is OpenAI-compatible
-        this.baseTools = [
-            {
-                type: "function",
-                function: {
-                    name: "execute_system_command",
-                    description: "Execute a system action or shell command on the user's computer",
-                    parameters: {
-                        type: "object",
-                        properties: {
-                            command: { type: "string", description: "The command to run (e.g., 'start chrome', 'mkdir test', 'screenshot')" },
-                            args: { type: "array", items: { type: "string" }, description: "Arguments for the command" }
-                        },
-                        required: ["command"]
-                    }
-                }
-            }
-        ];
+        this.baseTools = [{ type: 'function', function: desktopTool }];
 
         this.customTools = customTools.map(tool => ({
             type: "function",
@@ -45,10 +32,9 @@ class DeepSeekBrain {
         let messages = [];
 
         const userName = this.config.get('userName') || 'Friend';
-        const systemPrompt = `You are Echo, a highly sophisticated, human-like AI agent. ` +
-                             `Your personality is professional, slightly witty, and exceptionally helpful. ` +
+        const systemPrompt = `You are Echo, a desktop assistant. ` +
                              `The person you are assisting is named ${userName}. Use this name naturally in conversation. ` +
-                             `Keep your spoken responses concise, elegant, and ready for text-to-speech.`;
+                             `Use short, plain sentences that read well aloud.`;
 
         messages.push({ role: "system", content: systemPrompt });
 
@@ -99,11 +85,8 @@ class DeepSeekBrain {
             };
 
         } catch (error) {
-            console.error("DeepSeek Processing Error:", error);
-            return {
-                type: 'speech',
-                text: "I apologize, sir. DeepSeek services are currently unreachable."
-            };
+            console.error('DeepSeek request failed:', error.code || error.statusCode || error.name);
+            return { type: 'error', text: 'DeepSeek could not respond. Check your connection, API key and model.' };
         }
     }
 
@@ -114,6 +97,7 @@ class DeepSeekBrain {
                 messages: messages,
                 tools: tools,
                 tool_choice: "auto",
+                thinking: { type: "disabled" },
                 stream: true
             });
 
@@ -142,46 +126,28 @@ class DeepSeekBrain {
                     return;
                 }
 
-                res.on('data', chunk => {
-                    const lines = chunk.toString().split('\n').filter(line => line.trim() !== '');
+                readEventStream(res, (parsed) => {
+                    const delta = parsed.choices?.[0]?.delta;
 
-                    for (const line of lines) {
-                        if (line.startsWith('data: ')) {
-                            const data = line.slice(6);
+                    if (!delta) return;
 
-                            if (data === '[DONE]') {
-                                continue;
-                            }
-
-                            try {
-                                const parsed = JSON.parse(data);
-                                const delta = parsed.choices[0]?.delta;
-
-                                if (!delta) continue;
-
-                                if (delta.content) {
-                                    fullText += delta.content;
-                                    if (onProgress) {
-                                        onProgress(delta.content);
-                                    }
-                                }
-
-                                if (delta.tool_calls) {
-                                    const tc = delta.tool_calls[0];
-                                    if (tc.function?.name) {
-                                        currentToolCall.name = tc.function.name;
-                                    }
-                                    if (tc.function?.arguments) {
-                                        currentToolCall.args += tc.function.arguments;
-                                    }
-                                }
-                            } catch (e) {
-                                // Log parse errors for debugging instead of silently ignoring
-                                console.warn('DeepSeek stream JSON parse error:', e.message);
-                            }
+                    if (delta.content) {
+                        fullText += delta.content;
+                        if (onProgress) {
+                            onProgress(delta.content);
                         }
                     }
-                });
+
+                    if (delta.tool_calls?.length) {
+                        const tc = delta.tool_calls[0];
+                        if (tc.function?.name) {
+                            currentToolCall.name = tc.function.name;
+                        }
+                        if (tc.function?.arguments) {
+                            currentToolCall.args += tc.function.arguments;
+                        }
+                    }
+                }, reject);
 
                 res.on('end', () => {
                     if (currentToolCall.name) {
@@ -202,7 +168,8 @@ class DeepSeekBrain {
                 });
             });
 
-            req.on('error', (e) => reject(e));
+            req.on('error', reject);
+            req.setTimeout(60000, () => req.destroy(new Error('The provider request timed out.')));
             req.write(data);
             req.end();
         });

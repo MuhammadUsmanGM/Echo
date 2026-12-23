@@ -1,29 +1,19 @@
+const AI_MODELS = require('../scripts/ai-models');
+const readEventStream = require('./event-stream');
+const desktopTool = require('./tool-schema');
 const https = require('https');
 const MemoryManager = require("../scripts/memory-manager");
 const ConfigManager = require("../scripts/config-manager");
 
 class AnthropicBrain {
-    constructor(apiKey, customTools = [], modelName = "claude-3-5-haiku-latest") {
+    constructor(apiKey, customTools = [], modelName = AI_MODELS.anthropic.defaultModel) {
         this.apiKey = apiKey;
         this.modelName = modelName;
         this.memory = new MemoryManager();
         this.config = new ConfigManager();
         
         // Base system tools
-        this.baseTools = [
-            {
-                name: "execute_system_command",
-                description: "Execute a system action or shell command on the user's computer",
-                input_schema: {
-                    type: "object",
-                    properties: {
-                        command: { type: "string", description: "The command to run (e.g., 'start chrome', 'mkdir test', 'screenshot')" },
-                        args: { type: "array", items: { type: "string" }, description: "Arguments for the command" }
-                    },
-                    required: ["command"]
-                }
-            }
-        ];
+        this.baseTools = [{ name: desktopTool.name, description: desktopTool.description, input_schema: desktopTool.parameters }];
 
         // Convert custom Echo tools to Anthropic format
         this.customTools = customTools.map(tool => ({
@@ -57,11 +47,10 @@ class AnthropicBrain {
         messages.push({ role: "user", content: userInput });
 
         const userName = this.config.get('userName') || 'Friend';
-        const systemPrompt = `You are Echo, a highly sophisticated, human-like AI agent. ` +
-                             `Your personality is professional, slightly witty, and exceptionally helpful. ` +
+        const systemPrompt = `You are Echo, a desktop assistant. ` +
                              `The person you are assisting is named ${userName}. Use this name naturally in conversation. ` +
                              `You have control over the user's system and can perform various tasks like opening apps, managing files, and searching the web. ` +
-                             `Keep your spoken responses concise, elegant, and ready for text-to-speech.`;
+                             `Use short, plain sentences that read well aloud.`;
 
         try {
             if (memoryEnabled) {
@@ -80,7 +69,7 @@ class AnthropicBrain {
                     type: isBaseTool ? 'action' : 'plugin_action',
                     command: isBaseTool ? args.command : functionName,
                     args: isBaseTool ? (args.args || []) : args,
-                    text: response.text || "Processing request, sir."
+                    text: response.text || "Working…"
                 };
             }
 
@@ -97,11 +86,8 @@ class AnthropicBrain {
             };
 
         } catch (error) {
-            console.error("Anthropic Processing Error:", error);
-            return {
-                type: 'speech',
-                text: "I apologize, sir. Connection to Anthropic services failed."
-            };
+            console.error('Anthropic request failed:', error.code || error.statusCode || error.name);
+            return { type: 'error', text: 'Anthropic could not respond. Check your connection, API key and model.' };
         }
     }
 
@@ -142,52 +128,37 @@ class AnthropicBrain {
                     return;
                 }
 
-                res.on('data', chunk => {
-                    const lines = chunk.toString().split('\n').filter(line => line.trim() !== '');
+                readEventStream(res, (parsed) => {
+                    // Handle different event types
+                    if (parsed.type === 'content_block_delta') {
+                        const delta = parsed.delta;
 
-                    for (const line of lines) {
-                        if (line.startsWith('data: ')) {
-                            const data = line.slice(6);
-
-                            try {
-                                const parsed = JSON.parse(data);
-
-                                // Handle different event types
-                                if (parsed.type === 'content_block_delta') {
-                                    const delta = parsed.delta;
-
-                                    // Text content
-                                    if (delta.type === 'text_delta' && delta.text) {
-                                        fullText += delta.text;
-                                        if (onProgress) {
-                                            onProgress(delta.text);
-                                        }
-                                    }
-
-                                    // Accumulate tool use input deltas
-                                    if (delta.type === 'input_json_delta' && delta.partial_json) {
-                                        toolCallInput += delta.partial_json;
-                                    }
-                                }
-
-                                // Handle tool use block start
-                                if (parsed.type === 'content_block_start') {
-                                    const block = parsed.content_block;
-                                    if (block.type === 'tool_use') {
-                                        // Initialize tool call with name, input will be accumulated
-                                        toolCall = {
-                                            name: block.name,
-                                            args: null // Will be set at stream end
-                                        };
-                                    }
-                                }
-                            } catch (e) {
-                                // Log parse errors for debugging
-                                console.warn('Anthropic stream JSON parse error:', e.message);
+                        // Text content
+                        if (delta.type === 'text_delta' && delta.text) {
+                            fullText += delta.text;
+                            if (onProgress) {
+                                onProgress(delta.text);
                             }
                         }
+
+                        // Accumulate tool use input deltas
+                        if (delta.type === 'input_json_delta' && delta.partial_json) {
+                            toolCallInput += delta.partial_json;
+                        }
                     }
-                });
+
+                    // Handle tool use block start
+                    if (parsed.type === 'content_block_start') {
+                        const block = parsed.content_block;
+                        if (block.type === 'tool_use') {
+                            // Initialize tool call with name, input will be accumulated
+                            toolCall = {
+                                name: block.name,
+                                args: null // Will be set at stream end
+                            };
+                        }
+                    }
+                }, reject);
 
                 res.on('end', () => {
                     // Parse accumulated tool call input
@@ -207,7 +178,8 @@ class AnthropicBrain {
                 });
             });
 
-            req.on('error', (e) => reject(e));
+            req.on('error', reject);
+            req.setTimeout(60000, () => req.destroy(new Error('The provider request timed out.')));
             req.write(data);
             req.end();
         });

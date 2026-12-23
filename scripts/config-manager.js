@@ -9,10 +9,11 @@ class ConfigManager {
         configured: false,
         theme: 'cyan',
         position: 'bottom-right',
+        orbPosition: null,
         size: 'medium',
         userName: 'User',
         aiProvider: 'google',
-        model: 'gemini-2.0-flash-lite',
+        model: null,
         apiKeys: {}, // DEPRECATED: Use SecureStorage instead
         voice: 'auto',
         hotkey: 'CommandOrControl+Shift+E',
@@ -25,8 +26,7 @@ class ConfigManager {
         plugins: ['example-plugin', 'productivity-plugin', 'system-control-plugin', 'workflow-plugin', 'reminder-plugin'],
         autoUpdateCheck: true,
         lastUpdateCheck: null,
-        startupNotification: true,
-        secureStorageMigrated: false
+        startupNotification: true
       }
     });
 
@@ -38,19 +38,14 @@ class ConfigManager {
   _initSecureStorage() {
     try {
       // Only initialize in Electron context
-      if (typeof process !== 'undefined' && process.versions && process.versions.electron) {
+      if (process.versions.electron && process.type !== 'renderer') {
         const SecureStorage = require('./secure-storage');
         this.secureStorage = new SecureStorage();
 
-        // Auto-migrate old API keys if not already done
-        if (!this.config.get('secureStorageMigrated')) {
-          const oldKeys = this.config.get('apiKeys');
-          if (oldKeys && Object.keys(oldKeys).length > 0) {
-            this.secureStorage.migrateFromPlainText(oldKeys);
-            this.config.set('apiKeys', {}); // Clear old keys
-            this.config.set('secureStorageMigrated', true);
-            console.log('✓ API keys migrated to secure storage');
-          }
+        const pendingKeys = this.config.get('apiKeys') || {};
+        if (Object.keys(pendingKeys).length > 0 && this.secureStorage.encryptionAvailable) {
+          this.secureStorage.migrateFromPlainText(pendingKeys);
+          this.config.set('apiKeys', {});
         }
       }
     } catch (error) {
@@ -61,12 +56,16 @@ class ConfigManager {
   get(key) {
     // Intercept apiKeys access and redirect to secure storage
     if (key === 'apiKeys' && this.secureStorage) {
-      return this.secureStorage.getAllApiKeys();
+      return { ...this.secureStorage.getAllApiKeys(), ...this.config.get('apiKeys') };
     }
     return this.config.get(key);
   }
 
   set(key, value) {
+    if (key === 'position') {
+      this.config.set({ position: value, orbPosition: null });
+      return;
+    }
     // Intercept apiKeys setting and redirect to secure storage
     if (key === 'apiKeys' && this.secureStorage && value) {
       Object.keys(value).forEach(provider => {
@@ -81,12 +80,7 @@ class ConfigManager {
    * Get API key for a specific provider (secure)
    */
   getApiKey(provider) {
-    if (this.secureStorage) {
-      return this.secureStorage.getApiKey(provider);
-    }
-    // Fallback to old storage
-    const keys = this.config.get('apiKeys') || {};
-    return keys[provider];
+    return this.get('apiKeys')?.[provider];
   }
 
   /**

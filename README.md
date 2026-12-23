@@ -1,102 +1,68 @@
-# desktop-ai-assistant (formerly Echo)
+# Echo
 
-A desktop AI assistant with voice input. Echo runs as an Electron app, lets you switch between model providers, and can open apps, search the web, manage files, and run shell commands when you ask it to.
+**A desktop assistant you can speak or type to.**
 
-2,159 npm downloads (as of 19 Dec 2026).
+Ask a question, open an app, search the web, or set a reminder from a floating orb. Echo uses an API key from Google Gemini, OpenAI, Anthropic Claude, or DeepSeek.
 
-[![npm version](https://img.shields.io/npm/v/echo-ai-agent.svg?style=flat-square)](https://www.npmjs.com/package/echo-ai-agent)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](https://opensource.org/licenses/MIT)
-[![Node Version](https://img.shields.io/node/v/echo-ai-agent.svg?style=flat-square)](https://nodejs.org)
+## Get started
 
-## Features
-
-- **Voice input and output:** Browser speech recognition, Whisper in the cloud, or Whisper running locally. Silence detection stops recording when you finish speaking.
-- **Choice of model:** Google Gemini, OpenAI, Anthropic Claude, or DeepSeek, switchable in settings.
-- **Local memory:** Conversation history is stored locally and can be cleared with `echo memory`.
-- **System actions:** Open apps, search the web, manage files, and run shell commands through function calling.
-- **Reminders and plugins:** Scheduled reminders from the CLI, plus a plugin command to manage or generate extra capabilities.
-- **Optional start on boot:** Off by default, toggle with `echo startup`.
-- **Global hotkey:** `Ctrl + Shift + E` brings the window up.
-
-## Installation
+Use Node.js 22.13 or later in the Node 22 line, or Node.js 24 or later.
 
 ```bash
 npm install -g echo-ai-agent
+echo-ai start
 ```
 
-From source:
+On first launch, Echo asks you to choose a provider, enter your API key, and pick a voice engine.
+
+To run from source:
 
 ```bash
 git clone https://github.com/MuhammadUsmanGM/desktop-ai-assistant.git
 cd desktop-ai-assistant
-npm install
+npm ci
+node cli.js start
 ```
 
-## Usage
+## Use Echo
 
-First-time setup:
+- **Speak.** Click the orb to start or stop listening.
+- **Type.** Hover over the orb and choose the keyboard icon, or press Ctrl+K (Cmd+K on macOS) while Echo is focused. Press Esc to return to the orb.
+- **Move it.** Drag the orb. Echo remembers its position when the desktop supports window positioning.
+- **Show or hide it.** Press Ctrl+Shift+E (Cmd+Shift+E on macOS).
 
-```bash
-echo setup
-```
+Echo can open apps, search the web, work with files, and run terminal commands. Model-requested terminal commands ask for confirmation before they run.
 
-The wizard asks for your model provider and API key, voice engine, name, and whether Echo should start on boot.
+## Voice input
 
-Launch:
+| Engine | Requirements |
+| --- | --- |
+| Browser speech recognition | Available on supported Electron builds and platforms |
+| Whisper Cloud | OpenAI API key and an internet connection |
+| Whisper Local | Install whisper.cpp with `whisper-cli` on PATH, then select Whisper Local during setup or in settings |
 
-```bash
-echo start
-```
-
-Local documentation:
-
-```bash
-echo docs
-```
-
-## Voice engines
-
-| Engine | Where it runs | Cost | Requirement |
-|--------|---------------|------|-------------|
-| Browser API | Browser | Free | None |
-| Whisper Cloud | Cloud | Paid | OpenAI API key |
-| Whisper Local | Your machine | Free | One-time binary setup |
+Whisper Local transcribes audio on your machine. Echo sends the resulting text to your selected AI provider to answer the request.
 
 ## Commands
 
-| Command | Action |
-|---------|--------|
-| `echo start` | Launch the Echo interface |
-| `echo setup` | Interactive setup wizard |
-| `echo config` | Main hub for themes, voice, and system settings |
-| `echo docs` | Open the local documentation |
-| `echo update` | Update Echo to the latest version |
-| `echo update --check` | Check for updates without installing |
-| `echo reminders` | Manage scheduled tasks and reminders |
-| `echo reminders --list` | List all scheduled tasks |
-| `echo reminders --add "message" --time "at 3pm"` | Quick add a reminder |
-| `echo startup` | Quick toggle for Enable/Disable boot launch |
-| `echo memory` | Manage or clear your local conversational history |
-| `echo plugins` | Manage, enable, or generate new AI capabilities |
+| Command | What it does |
+| --- | --- |
+| `echo-ai setup` | Choose a provider and configure Echo |
+| `echo-ai config` | Open settings |
+| `echo-ai memory` | Manage local conversation history |
+| `echo-ai reminders` | Manage reminders and scheduled tasks |
+| `echo-ai workflows` | Create shortcuts for a sequence of actions |
+| `echo-ai plugins` | Manage plugins |
+| `echo-ai startup` | Manage launch at login |
+| `echo-ai update --check` | Check for updates |
+| `echo-ai docs` | Open the local docs |
+| `echo-ai --help` | List commands and options |
 
-## Project structure
+## Project files
 
-```text
-Echo/
-├── cli.js          # CLI entry point
-├── main/           # Electron main process and preload
-├── services/       # Voice (Whisper), model providers, system actions
-├── utils/          # Shared helpers
-├── echo-docs/      # Documentation site
-└── ui/             # Interface (HTML, CSS, renderer)
-```
+- [Desktop window and Electron integration](main/)
+- [Orb and message interface](ui/)
+- [Model, voice, and desktop services](services/)
+- [Documentation site](echo-docs/)
 
-## Contributing
-
-Fork the repo, create a branch, commit your change, and open a pull request.
-
-## License
-
-MIT. See `LICENSE`.
-
-Built by [Muhammad Usman](https://github.com/MuhammadUsmanGM). Bug reports and feature requests: [GitHub issues](https://github.com/MuhammadUsmanGM/Echo/issues).
+Built by [Muhammad Usman](https://github.com/MuhammadUsmanGM). [Report an issue](https://github.com/MuhammadUsmanGM/desktop-ai-assistant/issues) or see the [MIT license](LICENSE).

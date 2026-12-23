@@ -26,14 +26,9 @@ const SystemActions = {
                     else resolve({ success: true });
                 });
             } else {
-                // Linux
-                execFile('xdg-open', [appName], (err) => {
-                    if (err) {
-                        // Fallback to xdg-open only
-                        resolve({ success: false, error: err.message });
-                    } else {
-                        resolve({ success: true });
-                    }
+                execFile('gtk-launch', ['--', appName], (err) => {
+                    if (err) resolve({ success: false, error: 'Could not open the application. Use its installed desktop entry name.' });
+                    else resolve({ success: true });
                 });
             }
         });
@@ -43,31 +38,7 @@ const SystemActions = {
     searchWeb: (query) => {
         const sanitizedQuery = encodeURIComponent(query);
         const url = `https://www.google.com/search?q=${sanitizedQuery}`;
-        return new Promise((resolve) => {
-            if (platform === 'win32') {
-                execFile('cmd', ['/c', 'start', 'chrome', url], (err) => {
-                    if (err) {
-                        // Fallback to default browser
-                        execFile('cmd', ['/c', 'start', url], (fallbackErr) => {
-                            if (fallbackErr) resolve({ success: false, error: fallbackErr.message });
-                            else resolve({ success: true });
-                        });
-                    } else {
-                        resolve({ success: true });
-                    }
-                });
-            } else if (platform === 'darwin') {
-                execFile('open', [url], (err) => {
-                    if (err) resolve({ success: false, error: err.message });
-                    else resolve({ success: true });
-                });
-            } else {
-                execFile('xdg-open', [url], (err) => {
-                    if (err) resolve({ success: false, error: err.message });
-                    else resolve({ success: true });
-                });
-            }
-        });
+        return SystemActions.openUrl(url);
     },
 
     // Cross-platform folder creation
@@ -139,7 +110,10 @@ const SystemActions = {
             if (filePath && filePath.includes('..')) {
                 return resolve({ success: false, error: 'Path traversal is not allowed' });
             }
-            fs.readFile(filePath, 'utf8', (err, data) => {
+            const fullPath = path.isAbsolute(filePath)
+                ? filePath
+                : path.join(os.homedir(), 'Desktop', filePath);
+            fs.readFile(fullPath, 'utf8', (err, data) => {
                 if (err) resolve({ success: false, error: err.message });
                 else resolve({ success: true, content: data });
             });
@@ -161,35 +135,25 @@ const SystemActions = {
     },
 
     // Open URL in default browser
-    openUrl: (url) => {
-        return new Promise((resolve) => {
-            // Validate URL protocol to prevent javascript: and file: schemes
-            try {
-                const parsedUrl = new URL(url);
-                if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
-                    return resolve({ success: false, error: 'Only http and https protocols are allowed' });
-                }
-            } catch {
-                return resolve({ success: false, error: 'Invalid URL format' });
+    openUrl: async (url) => {
+        try {
+            const target = new URL(url);
+            if (!['http:', 'https:'].includes(target.protocol)) {
+                return { success: false, error: 'Only HTTP and HTTPS URLs are allowed.' };
             }
 
-            if (platform === 'win32') {
-                execFile('cmd', ['/c', 'start', url], (err) => {
-                    if (err) resolve({ success: false, error: err.message });
-                    else resolve({ success: true });
-                });
-            } else if (platform === 'darwin') {
-                execFile('open', [url], (err) => {
-                    if (err) resolve({ success: false, error: err.message });
-                    else resolve({ success: true });
-                });
+            const { shell } = require('electron');
+            if (shell) {
+                await shell.openExternal(target.href);
             } else {
-                execFile('xdg-open', [url], (err) => {
-                    if (err) resolve({ success: false, error: err.message });
-                    else resolve({ success: true });
-                });
+                const command = platform === 'win32' ? 'rundll32.exe' : platform === 'darwin' ? 'open' : 'xdg-open';
+                const args = platform === 'win32' ? ['url.dll,FileProtocolHandler', target.href] : [target.href];
+                await require('node:util').promisify(execFile)(command, args);
             }
-        });
+            return { success: true };
+        } catch (error) {
+            return { success: false, error: error.message };
+        }
     },
 
     // Execute custom shell command (use with caution)

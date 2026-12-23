@@ -11,13 +11,13 @@ describe('MemoryManager', () => {
   let testMemoryDir;
 
   beforeEach(() => {
-    // Create a test-specific memory directory
-    testMemoryDir = path.join(os.tmpdir(), '.echo-memory-test-' + Date.now());
-    memoryManager = new MemoryManager();
-    memoryManager.memoryDir = testMemoryDir;
-    memoryManager.historyFile = path.join(testMemoryDir, 'chat-history.enc');
-    memoryManager.factsFile = path.join(testMemoryDir, 'user-facts.enc');
-    memoryManager.init();
+    testMemoryDir = fs.mkdtempSync(path.join(os.tmpdir(), 'echo-memory-test-'));
+    const home = jest.spyOn(os, 'homedir').mockReturnValue(testMemoryDir);
+    try {
+      memoryManager = new MemoryManager();
+    } finally {
+      home.mockRestore();
+    }
   });
 
   afterEach(() => {

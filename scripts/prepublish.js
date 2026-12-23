@@ -16,7 +16,7 @@ try {
             // Install dependencies if node_modules is missing, then build
             if (!fs.existsSync(path.join(docsPath, 'node_modules'))) {
                 console.log(chalk.gray('  - Installing doc dependencies...'));
-                execSync('npm install', { cwd: docsPath, stdio: 'pipe' });
+                execSync('npm ci', { cwd: docsPath, stdio: 'pipe' });
             }
             execSync('npm run build', { cwd: docsPath, stdio: 'pipe' });
             console.log(chalk.green('✓ Documentation Hub built successfully.'));
@@ -42,10 +42,9 @@ try {
     }
     console.log(chalk.green('✓ Security check passed.'));
 
-    // 2. Run tests (simulated)
     console.log(chalk.yellow('\nRunning tests...'));
-    // execSync('npm test', { stdio: 'inherit' }); // Uncomment when tests are real
-    console.log(chalk.green('✓ Tests passed (simulated).'));
+    execSync('npm test -- --runInBand', { stdio: 'inherit' });
+    console.log(chalk.green('✓ Tests passed.'));
 
     // 3. Verify main entry point
     console.log(chalk.yellow('\nVerifying entry point...'));

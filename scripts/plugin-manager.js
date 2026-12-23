@@ -19,8 +19,6 @@ class PluginManager {
      * Load all plugins from the plugins directory
      */
     async loadPlugins() {
-        const enabledPlugins = this.config.get('plugins') || [];
-
         try {
             const files = fs.readdirSync(this.pluginDir);
 
@@ -57,6 +55,13 @@ class PluginManager {
                 module: { exports: {} },
                 exports: {},
                 require: (moduleName) => {
+                    const builtinDependencies = {
+                        'workflow-plugin.js': ['../services/system', '../scripts/config-manager'],
+                        'reminder-plugin.js': ['../scripts/scheduler']
+                    };
+                    if (builtinDependencies[path.basename(pluginPath)]?.includes(moduleName)) {
+                        return require(moduleName);
+                    }
                     // Only allow safe modules
                     const allowedModules = ['fs', 'path', 'os', 'crypto', 'util', 'events', 'stream', 'buffer'];
                     if (allowedModules.includes(moduleName)) {
@@ -99,13 +104,12 @@ class PluginManager {
                 return;
             }
 
-            this.plugins.set(plugin.name, plugin);
-            console.log(`Loaded plugin: ${plugin.name} v${plugin.version || '1.0.0'}`);
-
             // Run plugin initialization if it exists
             if (plugin.init && typeof plugin.init === 'function') {
                 await plugin.init();
             }
+            this.plugins.set(plugin.name, plugin);
+            console.log(`Loaded plugin: ${plugin.name} v${plugin.version || '1.0.0'}`);
         } catch (error) {
             console.error(`Error loading plugin ${pluginPath}:`, error);
         }
@@ -116,9 +120,9 @@ class PluginManager {
      */
     async executeCommand(commandName, args) {
         for (const [pluginName, plugin] of this.plugins) {
-            if (plugin.commands[commandName]) {
+            if (Object.hasOwn(plugin.commands, commandName) && typeof plugin.commands[commandName] === 'function') {
                 try {
-                    const result = await plugin.commands[commandName](args);
+                    const result = await plugin.commands[commandName](args?.args ?? args);
                     return { success: true, plugin: pluginName, result };
                 } catch (error) {
                     return { 

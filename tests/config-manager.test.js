@@ -1,19 +1,4 @@
 const ConfigManager = require('../scripts/config-manager');
-const fs = require('fs');
-
-// Mock `conf` to avoid writing to disk during tests
-jest.mock('conf', () => {
-    return class MockConf {
-        constructor() {
-            this.store = {};
-        }
-        get(key) { return this.store[key]; }
-        set(key, val) { this.store[key] = val; }
-        has(key) { return key in this.store; }
-        delete(key) { delete this.store[key]; }
-        clear() { this.store = {}; }
-    };
-});
 
 describe('ConfigManager', () => {
     let config;
@@ -25,6 +10,14 @@ describe('ConfigManager', () => {
     test('should set and get values correctly', () => {
         config.set('theme', 'purple');
         expect(config.get('theme')).toBe('purple');
+    });
+
+    test('choosing a preset position clears the dragged orb location', () => {
+        config.set('orbPosition', { x: -250, y: 120 });
+        config.set('position', 'top-left');
+
+        expect(config.get('position')).toBe('top-left');
+        expect(config.get('orbPosition')).toBeNull();
     });
 
     test('should return default window size', () => {

@@ -1,563 +1,288 @@
 :root {
-    /* UPDATED: Emerald Green Brand Colors (matching your CLI logo) */
-    --core-color: #50C878;
-    --core-bright: #66FF99;
-    --core-deep: #28A745;
-    --secondary-color: #00D9A3; /* Complementary teal */
-    --accent-color: #FFD700; /* Gold accent for premium feel */
-    --glow-color: rgba(80, 200, 120, 0.8);
-    --glow-secondary: rgba(0, 217, 163, 0.6);
-    --bg-dark: rgba(0, 0, 0, 0);
-    --hud-color: rgba(80, 200, 120, 0.5);
-    --glass-bg: rgba(10, 25, 20, 0.4); /* Slight green tint */
+    color-scheme: dark;
+    --panel: rgb(19 26 23 / 94%);
+    --line: #46564e;
+    --text: #edf6ef;
+    --muted: #a5b8aa;
+    --green: #9dd5b3;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    color: var(--text);
+    background: transparent;
 }
 
 * {
     box-sizing: border-box;
 }
 
+[hidden] {
+    display: none !important;
+}
+
 body {
     margin: 0;
-    padding: 0;
-    overflow: hidden;
-    background: var(--bg-dark);
-    font-family: 'Segoe UI', 'Roboto', sans-serif;
-    user-select: none;
-    -webkit-app-region: drag;
-    position: relative;
 }
 
 .echo-container {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    height: 100vh;
-    position: relative;
-}
-
-/* ==================== AMBIENT BACKGROUND EFFECTS ==================== */
-.ambient-layer {
-    position: absolute;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    gap: 11px;
     width: 100%;
-    height: 100%;
-    top: 0;
-    left: 0;
-    pointer-events: none;
-    z-index: 0;
+    height: 100vh;
+    padding: 12px;
+    overflow: hidden;
 }
 
-.ambient-ring {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    border-radius: 50%;
-    border: 1px solid var(--hud-color);
-    opacity: 0.1;
-    animation: pulse-ambient 4s ease-in-out infinite;
-}
-
-.ambient-ring.ring-1 {
-    width: 400px;
-    height: 400px;
-    margin: -200px 0 0 -200px;
-    animation-delay: 0s;
-}
-
-.ambient-ring.ring-2 {
-    width: 600px;
-    height: 600px;
-    margin: -300px 0 0 -300px;
-    animation-delay: 1.3s;
-}
-
-.ambient-ring.ring-3 {
-    width: 800px;
-    height: 800px;
-    margin: -400px 0 0 -400px;
-    animation-delay: 2.6s;
-}
-
-@keyframes pulse-ambient {
-    0%, 100% { 
-        transform: scale(1);
-        opacity: 0.05;
-    }
-    50% { 
-        transform: scale(1.05);
-        opacity: 0.15;
-    }
-}
-
-/* ==================== ORACLE CORE ==================== */
-.oracle-wrapper {
-    position: relative;
-    width: 220px;
-    height: 220px;
+.header {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: space-between;
+    min-height: 35px;
+    padding: 0 3px;
+    -webkit-app-region: drag;
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.echo-container:not(.composer-open) {
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0;
+    padding: 0;
+}
+
+.echo-container:not(.composer-open) .workspace {
+    grid-template-rows: minmax(0, 1fr);
+}
+
+.echo-container:not(.composer-open) :is(.header, .conversation, .status-message, #prompt-form),
+.composer-open #open-composer {
+    display: none;
+}
+
+.header h1 {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 650;
+    letter-spacing: -0.025em;
+}
+
+.header h1,
+.status,
+.status-message {
+    text-shadow: 0 1px 3px #101713, 0 1px 1px #101713;
+}
+
+.status {
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 550;
+    white-space: nowrap;
+}
+
+.echo-container[data-status="listening"] .status,
+.echo-container[data-status="speaking"] .status {
+    color: var(--green);
+}
+
+.echo-container[data-status="error"] .status {
+    color: #ffada3;
+}
+
+.workspace {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+}
+
+.echo-container.has-response .workspace {
+    grid-template-rows: clamp(82px, 27vh, 150px) minmax(0, 1fr);
+}
+
+.orb-stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    container-type: size;
+}
+
+.oracle-wrapper {
+    display: grid;
+    place-items: center;
+    width: min(76cqh, 76cqw, 112px);
+    aspect-ratio: 1;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
     cursor: pointer;
     -webkit-app-region: no-drag;
-    z-index: 10;
-    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-    filter: drop-shadow(0 0 30px var(--glow-color));
 }
 
-.oracle-wrapper:hover {
-    transform: scale(1.03);
-    filter: drop-shadow(0 0 50px var(--glow-color));
+.echo-container:not(.composer-open) .oracle-wrapper {
+    width: min(82cqh, 82cqw, 92px);
 }
 
-.oracle-wrapper:active {
-    transform: scale(0.97);
+.echo-container:not(.composer-open):not(.can-drag-orb) .orb-stage {
+    -webkit-app-region: drag;
 }
 
-/* ==================== PARTICLE CANVAS ==================== */
-#particle-canvas {
+.echo-container.can-drag-orb:not(.composer-open) .oracle-wrapper {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.echo-container:not(.composer-open) .oracle-wrapper.dragging {
+    cursor: grabbing;
+}
+
+#open-composer,
+#collapse-composer {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+    -webkit-app-region: no-drag;
+}
+
+#open-composer {
     position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    box-shadow:
-        0 0 40px var(--glow-color),
-        0 0 70px rgba(80, 200, 120, 0.3),
-        inset 0 0 30px rgba(80, 200, 120, 0.1);
-    background: radial-gradient(circle, rgba(10, 25, 20, 0.85) 0%, rgba(0, 0, 0, 0) 75%);
-    filter: brightness(1.05);
-}
-
-/* PREMIUM: Chromatic aberration effect */
-.oracle-wrapper::before {
-    content: '';
-    position: absolute;
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    background: radial-gradient(circle, transparent 40%, var(--core-color) 60%);
-    opacity: 0.02;
-    filter: blur(20px);
-    mix-blend-mode: screen;
-    animation: chromatic-pulse 3s ease-in-out infinite;
-    pointer-events: none;
-}
-
-@keyframes chromatic-pulse {
-    0%, 100% { transform: scale(1); opacity: 0.02; }
-    50% { transform: scale(1.05); opacity: 0.05; }
-}
-
-/* ==================== PREMIUM HUD OVERLAY ==================== */
-.hud-ring {
-    position: absolute;
-    width: 280px;
-    height: 280px;
-    pointer-events: none;
-    filter: drop-shadow(0 0 8px var(--glow-color));
-}
-
-.hud-circle-outer {
-    fill: none;
-    stroke: var(--hud-color);
-    stroke-width: 0.5;
-    opacity: 0.3;
-    animation: rotate-slow 40s linear infinite;
-}
-
-.hud-circle-thin {
-    fill: none;
-    stroke: var(--hud-color);
-    stroke-width: 1;
-    opacity: 0.6;
-    animation: rotate-slow 30s linear infinite reverse;
-}
-
-.hud-circle-pulse {
-    fill: none;
-    stroke: var(--core-color);
-    stroke-width: 2;
-    stroke-opacity: 0.4;
-    animation: pulse-circle 2s ease-in-out infinite;
-}
-
-@keyframes pulse-circle {
-    0%, 100% { 
-        stroke-width: 1;
-        opacity: 0.2;
-    }
-    50% { 
-        stroke-width: 3;
-        opacity: 0.6;
-    }
-}
-
-.hud-arc-dashed {
-    fill: none;
-    stroke-width: 2;
-    stroke-dasharray: 15 8;
-    opacity: 0.7;
-}
-
-.hud-arc-dashed.arc-1 {
-    stroke: var(--core-color);
-    animation: rotate-arc 8s linear infinite, glow-pulse 2s ease-in-out infinite;
-}
-
-.hud-arc-dashed.arc-2 {
-    stroke: var(--secondary-color);
-    animation: rotate-arc 10s linear infinite reverse, glow-pulse 2.3s ease-in-out infinite;
-    animation-delay: 0.5s;
-}
-
-.hud-arc-dashed.arc-3 {
-    stroke: var(--core-color);
-    animation: rotate-arc 12s linear infinite, glow-pulse 2.6s ease-in-out infinite;
-    animation-delay: 1s;
-}
-
-.hud-arc-dashed.arc-4 {
-    stroke: var(--secondary-color);
-    animation: rotate-arc 14s linear infinite reverse, glow-pulse 2.9s ease-in-out infinite;
-    animation-delay: 1.5s;
-}
-
-@keyframes rotate-arc {
-    from { stroke-dashoffset: 0; }
-    to { stroke-dashoffset: 200; }
-}
-
-@keyframes glow-pulse {
-    0%, 100% { opacity: 0.4; }
-    50% { opacity: 0.8; }
-}
-
-.hud-bracket {
-    fill: none;
-    stroke: var(--core-color);
-    stroke-width: 2;
-    stroke-linecap: round;
-    opacity: 0.7;
-    filter: drop-shadow(0 0 5px var(--core-color));
-}
-
-.hud-notch {
-    fill: var(--core-color);
-    opacity: 0.8;
-    filter: drop-shadow(0 0 5px var(--core-color));
-}
-
-.hud-center-dot {
-    fill: var(--core-color);
-    opacity: 0.9;
-    animation: pulse-dot 1.5s ease-in-out infinite;
-}
-
-@keyframes pulse-dot {
-    0%, 100% { r: 2; opacity: 0.6; }
-    50% { r: 4; opacity: 1; }
-}
-
-@keyframes rotate-slow {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-}
-
-/* ==================== HOLOGRAPHIC RIPPLE EFFECT ==================== */
-.ripple-ring {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    border-radius: 50%;
-    border: 1px solid var(--core-color);
-    box-shadow: 0 0 8px var(--glow-color);
+    right: 2px;
+    bottom: 2px;
     opacity: 0;
     pointer-events: none;
-    z-index: 5;
 }
 
-.ripple-ring.ring-1 {
-    animation: ripple-out 4s cubic-bezier(0, 0, 0.2, 1) infinite;
-    animation-delay: 0s;
+.orb-stage:hover #open-composer,
+#open-composer:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
 }
 
-.ripple-ring.ring-2 {
-    animation: ripple-out 4s cubic-bezier(0, 0, 0.2, 1) infinite;
-    animation-delay: 1.3s;
+.composer-open .oracle-wrapper[aria-disabled="true"] {
+    cursor: progress;
 }
 
-.ripple-ring.ring-3 {
-    animation: ripple-out 4s cubic-bezier(0, 0, 0.2, 1) infinite;
-    animation-delay: 2.6s;
+.oracle-wrapper:hover:not([aria-disabled="true"]) #voice-orb {
+    filter: brightness(1.08);
 }
 
-@keyframes ripple-out {
-    0% {
-        width: 0;
-        height: 0;
-        opacity: 0;
-        border-width: 3px;
-    }
-    5% {
-        opacity: 0.7;
-    }
-    100% {
-        width: 320px;
-        height: 320px;
-        opacity: 0;
-        border-width: 0px;
-    }
+.echo-container[data-status="error"] #voice-orb {
+    filter: saturate(0.55);
 }
 
-/* ==================== PREMIUM: ENERGY RINGS (Voice Detection) ==================== */
-.oracle-wrapper::after {
-    content: '';
-    position: absolute;
-    width: 240px;
-    height: 240px;
-    border-radius: 50%;
-    border: 2px solid var(--core-bright);
-    opacity: 0;
+#voice-orb {
+    display: block;
+    width: 100%;
+    height: 100%;
     pointer-events: none;
-    animation: energy-ring 2s ease-out infinite;
 }
 
-@keyframes energy-ring {
-    0% {
-        transform: scale(0.9);
-        opacity: 0;
-    }
-    50% {
-        opacity: 0.4;
-    }
-    100% {
-        transform: scale(1.2);
-        opacity: 0;
-    }
+.has-response .oracle-wrapper {
+    width: min(74cqh, 35cqw, 110px);
 }
 
-/* ==================== STATUS PANEL ==================== */
-.status-panel {
-    margin-top: 40px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    z-index: 100;
-}
-
-.status-indicator {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    background: var(--glass-bg);
-    border: 1px solid var(--hud-color);
-    border-radius: 16px;
-    padding: 5px 12px;
-    backdrop-filter: blur(10px);
-    box-shadow:
-        0 0 15px rgba(0, 0, 0, 0.4),
-        inset 0 0 8px rgba(80, 200, 120, 0.05);
-}
-
-.pulse-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--core-color);
-    box-shadow: 0 0 8px var(--core-color);
-    animation: pulse-status 2s ease-in-out infinite;
-}
-
-@keyframes pulse-status {
-    0%, 100% {
-        opacity: 0.5;
-        transform: scale(1);
-    }
-    50% {
-        opacity: 1;
-        transform: scale(1.2);
-    }
-}
-
-#status-label {
-    color: var(--core-color);
-    font-size: 0.6rem;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    text-shadow: 0 0 4px var(--glow-color);
-}
-
-.status-text {
-    color: #fff;
-    font-size: 0.7rem;
-    letter-spacing: 2px;
-    font-weight: 600;
-    text-transform: uppercase;
-    background: var(--glass-bg);
-    border: 1px solid var(--hud-color);
-    border-radius: 6px;
-    padding: 8px 16px;
-    backdrop-filter: blur(12px);
-    box-shadow:
-        0 0 20px rgba(0, 0, 0, 0.5),
-        inset 0 0 12px rgba(80, 200, 120, 0.08),
-        0 0 12px var(--glow-color);
-    position: relative;
+.conversation {
+    display: grid;
+    min-height: 0;
     overflow: hidden;
-    min-width: 220px;
-    max-width: 280px;
-    text-align: center;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--panel);
 }
 
-.status-text::before {
-    content: '';
-    position: absolute;
-    top: 0; 
-    left: -100%;
+#output {
+    min-height: 0;
+    overflow: auto;
+    padding: 12px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    user-select: text;
+}
+
+.status-message {
+    grid-row: 3;
+    max-height: 4.5em;
+    overflow: auto;
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.78rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.echo-container[data-status="error"] .status-message {
+    color: #ffb7af;
+}
+
+#prompt-form {
+    grid-row: 4;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 5px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--panel);
+}
+
+#prompt-form:focus-within {
+    border-color: #95b4a3;
+}
+
+#prompt,
+#send {
+    min-height: 34px;
+    border: 0;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 0.84rem;
+}
+
+#prompt {
     width: 100%;
-    height: 100%;
-    background: linear-gradient(90deg, 
-        transparent, 
-        rgba(80, 200, 120, 0.2), 
-        transparent
-    );
-    animation: shimmer 3s infinite;
+    padding: 6px 8px;
+    background: transparent;
+    color: var(--text);
 }
 
-@keyframes shimmer {
-    0% { left: -100%; }
-    100% { left: 100%; }
+#prompt::placeholder {
+    color: var(--muted);
 }
 
-.status-prefix {
-    color: var(--core-color);
-    margin-right: 8px;
-    font-weight: 700;
-    text-shadow: 0 0 8px var(--core-color);
-    animation: blink 1.5s step-end infinite;
+#send {
+    padding: 5px 11px;
+    background: #314c3e;
+    color: #ecf6ef;
+    cursor: pointer;
+    font-weight: 650;
 }
 
-@keyframes blink {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.3; }
+#send:hover:not(:disabled) {
+    background: #416351;
 }
 
-#status-content {
-    position: relative;
-    z-index: 1;
+#send:disabled {
+    cursor: default;
+    opacity: 0.55;
 }
 
-/* ==================== STATE ANIMATIONS ==================== */
-.echo-container.listening .oracle-wrapper::after {
-    animation: energy-ring 1.5s ease-out infinite;
-}
-
-.echo-container.processing .hud-arc-dashed {
-    stroke: var(--accent-color);
-    animation: rotate-loading 1.5s linear infinite;
-}
-
-.echo-container.processing .pulse-dot {
-    background: var(--accent-color);
-    animation: pulse-fast 0.5s ease-in-out infinite;
-}
-
-.echo-container.processing .oracle-wrapper {
-    filter: drop-shadow(0 0 60px var(--accent-color));
-}
-
-@keyframes pulse-fast {
-    0%, 100% { transform: scale(1); opacity: 1; }
-    50% { transform: scale(1.5); opacity: 0.6; }
-}
-
-@keyframes rotate-loading {
-    from { stroke-dashoffset: 0; }
-    to { stroke-dashoffset: -200; }
-}
-
-.echo-container.talking #particle-canvas {
-    box-shadow: 
-        0 0 80px var(--glow-secondary),
-        0 0 120px rgba(0, 217, 163, 0.4),
-        inset 0 0 50px rgba(0, 217, 163, 0.15);
-}
-
-.echo-container.talking .pulse-dot {
-    background: var(--secondary-color);
-    box-shadow: 0 0 15px var(--secondary-color);
-}
-
-.echo-container.talking .oracle-wrapper::after {
-    animation: energy-ring 0.8s ease-out infinite;
-    border-color: var(--secondary-color);
-}
-
-/* ==================== PREMIUM: SCAN LINE EFFECT ==================== */
-.oracle-wrapper .scan-line {
-    position: absolute;
-    width: 100%;
-    height: 2px;
-    background: linear-gradient(90deg, 
-        transparent, 
-        var(--core-bright), 
-        transparent
-    );
-    opacity: 0.3;
-    animation: scan-down 3s linear infinite;
-    pointer-events: none;
-}
-
-@keyframes scan-down {
-    0% { top: 0%; opacity: 0; }
-    50% { opacity: 0.3; }
-    100% { top: 100%; opacity: 0; }
-}
-
-/* ==================== RESPONSIVE DESIGN ==================== */
-@media (max-width: 400px) {
-    .oracle-wrapper {
-        width: 180px;
-        height: 180px;
-    }
-
-    .hud-ring {
-        width: 240px;
-        height: 240px;
-    }
-
-    .status-text {
-        font-size: 0.65rem;
-        min-width: 180px;
-    }
-
-    .status-panel {
-        margin-top: 30px;
-    }
-}
-
-/* ==================== FLEXIBLE LAYOUT ==================== */
-/* Ensure content scales properly when window is resized */
-.echo-container {
-    padding: 20px;
-}
-
-.oracle-wrapper {
-    /* Allow smooth scaling */
-    transform-origin: center center;
-}
-
-/* ==================== PERFORMANCE OPTIMIZATIONS ==================== */
-.oracle-wrapper,
-.hud-ring,
-.ambient-ring {
-    will-change: transform;
-}
-
-#particle-canvas {
-    will-change: box-shadow;
+button:focus-visible,
+#prompt:focus-visible,
+#output:focus-visible {
+    outline: 2px solid var(--green);
+    outline-offset: -3px;
 }

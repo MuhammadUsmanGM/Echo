@@ -1,28 +1,17 @@
+const AI_MODELS = require('../scripts/ai-models');
+const desktopTool = require('./tool-schema');
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const MemoryManager = require("../scripts/memory-manager");
 const ConfigManager = require("../scripts/config-manager");
 
 class GeminiBrain {
-    constructor(apiKey, customTools = [], modelName = "gemini-2.0-flash-lite") {
+    constructor(apiKey, customTools = [], modelName = AI_MODELS.google.defaultModel) {
         this.genAI = new GoogleGenerativeAI(apiKey);
         this.memory = new MemoryManager();
         this.config = new ConfigManager();
         
         // Base system tools
-        this.baseTools = [
-            {
-                name: "execute_system_command",
-                description: "Execute a system action or request",
-                parameters: {
-                    type: "OBJECT",
-                    properties: {
-                        command: { type: "STRING", description: "The action to perform: 'create_folder', 'write_file', 'read_file', 'open_app', 'web_search', 'screenshot', 'system_info', 'run_terminal_command', 'type_text', 'press_key'" },
-                        args: { type: "OBJECT", description: "Arguments (e.g. { command: 'git status' } or { text: 'Hello' } or { key: 'ENTER' })" }
-                    },
-                    required: ["command"]
-                }
-            }
-        ];
+        this.baseTools = [desktopTool];
 
         // Merge base tools with plugin tools
         // Plugins should provide tools in Google Generative AI function declaration format
@@ -32,14 +21,13 @@ class GeminiBrain {
 
         this.model = this.genAI.getGenerativeModel({
             model: modelName,
-            systemInstruction: `You are Echo, a highly sophisticated, human-like AI agent. ` +
-                               `Your personality is professional, slightly witty, and exceptionally helpful. ` +
+            systemInstruction: `You are Echo, a desktop assistant. ` +
                                `The person you are assisting is named ${userName}. Use this name naturally in conversation. ` +
                                `You have control over the user's system and can perform various tasks like opening apps, managing files, and searching the web. ` +
                                `CRITICAL SAFETY RULE: You are authorized to run terminal commands via 'run_terminal_command' ONLY when the user EXPLICITLY asks you to run a specific command or perform an action that requires it. ` +
                                `Never execute arbitrary commands autonomously or guess. If unsure, ask for confirmation. ` +
                                `You also have access to external plugins if available. ` +
-                               `Keep your spoken responses concise, elegant, and ready for text-to-speech. ` +
+                               `Use short, plain sentences that read well aloud. ` +
                                `If a user asks for 'help' or 'what can you do', list your capabilities briefly: creating folders, searching the web, system info, taking screenshots, running terminal commands (upon request), and shortcuts.`
         });
     }
@@ -50,6 +38,7 @@ class GeminiBrain {
         
         if (memoryEnabled) {
             history = this.memory.getHistory();
+            if (history[0]?.role === 'model') history.shift();
         }
 
         // Create chat with all available tools and history
@@ -103,7 +92,7 @@ class GeminiBrain {
                     type: isBaseTool ? 'action' : 'plugin_action',
                     command: isBaseTool ? (args.command || fnName) : fnName,
                     args: isBaseTool ? (args.args || {}) : args,
-                    text: fullText || "Processing action..."
+                    text: fullText || "Working…"
                 };
             }
 
@@ -118,9 +107,9 @@ class GeminiBrain {
             };
 
         } catch (error) {
-            console.error("Gemini Error:", error);
+            console.error("Gemini request failed:", error.status || error.name);
             // Fallback for non-streaming or errors
-            return { type: 'speech', text: "I encountered an error processing that, sir." };
+            return { type: 'error', success: false, text: 'Gemini returned an error. Check your connection, API key and model.' };
         }
     }
 }

@@ -11,11 +11,6 @@ module.exports = {
     description: 'Create and manage reminders through voice commands',
     author: 'Echo Team',
 
-    init: async function() {
-        console.log('Reminder plugin initialized!');
-        this.scheduler = new Scheduler();
-    },
-
     commands: {
         /**
          * Create a reminder

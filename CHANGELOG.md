@@ -1,9 +1,29 @@
 # Changelog
 
-All notable changes to Echo AI Agent will be documented in this file.
+All notable changes to Echo are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.2.0] - 2026-12-23
+
+### Added
+
+- A compact, transparent voice orb with liquid animation that reacts to microphone input. Click to start or stop listening, or drag the orb to save its desktop position.
+- A message box that opens on demand. Use the keyboard button or Ctrl+K (Cmd+K on macOS) to type, and press Esc to return to the orb.
+
+### Changed
+
+- Simplified the app, CLI, and documentation copy around the Echo name. The docs now open directly to the setup and usage guides.
+- Updated the default models for Gemini, OpenAI, Anthropic, and DeepSeek. Cloud transcription now uses OpenAI’s file transcription model.
+- Updated the supported Node.js versions to Node 22.13 or later in the Node 22 line, or Node 24 or later.
+
+### Fixed
+
+- First-time setup now saves settings and launches a single app instance through `echo-ai start`.
+- Fixed recording and WAV conversion for cloud and local transcription, and improved handling of streamed provider responses.
+- Desktop actions now show their results or errors. Echo asks for confirmation before running a terminal command requested by the model.
+- Fixed bundled plugin registration and reminder loading so the running app picks up reminders added from the CLI.
 
 ## [1.1.0] - 2026-02-09
 

@@ -1,6 +1,6 @@
 const ConfigManager = require('./config-manager');
 const chalk = require('chalk');
-const inquirer = require('inquirer');
+const inquirer = require('inquirer').default;
 
 const config = new ConfigManager();
 

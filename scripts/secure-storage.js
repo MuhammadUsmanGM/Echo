@@ -64,7 +64,8 @@ class SecureStorage {
         return null;
       }
 
-      if (stored.encrypted && this.encryptionAvailable) {
+      if (stored.encrypted) {
+        if (!this.encryptionAvailable) return null;
         const buffer = Buffer.from(stored.data, 'base64');
         return safeStorage.decryptString(buffer);
       } else {

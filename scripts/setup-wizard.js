@@ -1,20 +1,13 @@
-const inquirer = require('inquirer');
+const inquirer = require('inquirer').default;
 const chalk = require('chalk');
-const fs = require('fs');
-const path = require('path');
 const ConfigManager = require('./config-manager');
 const AI_MODELS = require('./ai-models');
 
-const { printLogo } = require('../utils/branding');
-
-const config = new ConfigManager();
-
 async function run() {
-  printLogo();
-  console.log(chalk.gray('  Configure your AI brain and start your journey...\n'));
-  console.log(chalk.yellow('  💡 Navigation: Use ↑↓ arrows to move, Enter to select/edit, Tab to skip\n'));
+  const config = new ConfigManager();
+  console.log(chalk.bold('Echo setup'));
+  console.log(chalk.gray('Use the arrow keys and Enter to select.\n'));
 
-  // Collect all configuration in one flow
   const setupConfig = {
     provider: null,
     apiKey: null,
@@ -27,12 +20,12 @@ async function run() {
   };
 
   // ========== STEP 1: AI Provider Selection ==========
-  console.log(chalk.cyan.bold('🧠 AI Intelligence Provider\n'));
+  console.log(chalk.cyan.bold('AI provider\n'));
   const { provider } = await inquirer.prompt([
     {
       type: 'list',
       name: 'provider',
-      message: 'Select your AI Provider:',
+      message: 'Choose a provider',
       choices: [
         {
           name: '🟢 Google Gemini  (Free tier, Fast, Multimodal)',
@@ -62,7 +55,7 @@ async function run() {
   setupConfig.provider = provider;
 
   // ========== STEP 2: API Key ==========
-  console.log(chalk.cyan.bold('\n🔑 API Credentials\n'));
+  console.log(chalk.cyan.bold('\nAPI key\n'));
   const providerName = AI_MODELS[provider].name;
   const apiKeyInstructions = AI_MODELS[provider].apiKeyUrl || `Get your API key from ${providerName}`;
 
@@ -83,7 +76,7 @@ async function run() {
   setupConfig.apiKey = apiKey;
 
   // ========== STEP 3: Model Selection ==========
-  console.log(chalk.cyan.bold('\n🤖 AI Model\n'));
+  console.log(chalk.cyan.bold('\nModel\n'));
   const models = AI_MODELS[provider].models;
   const { model } = await inquirer.prompt([
     {
@@ -95,7 +88,7 @@ async function run() {
         value: m.id,
         short: m.name
       })),
-      default: models.findIndex(m => m.id === AI_MODELS[provider].defaultModel) || 0,
+      default: AI_MODELS[provider].defaultModel,
       pageSize: Math.min(models.length, 8),
       loop: false
     }
@@ -103,7 +96,7 @@ async function run() {
   setupConfig.model = model;
 
   // ========== STEP 4: Personalization ==========
-  console.log(chalk.cyan.bold('\n👤 Personalization\n'));
+  console.log(chalk.cyan.bold('\nYour name\n'));
   const { userName } = await inquirer.prompt([
     {
       type: 'input',
@@ -116,25 +109,25 @@ async function run() {
   setupConfig.userName = userName;
 
   // ========== STEP 5: Voice Engine ==========
-  console.log(chalk.cyan.bold('\n🎙️  Voice Recognition\n'));
+  console.log(chalk.cyan.bold('\nVoice input\n'));
   const { voiceProvider } = await inquirer.prompt([
     {
       type: 'list',
       name: 'voiceProvider',
-      message: 'Select Voice Recognition Engine:',
+      message: 'Choose a voice engine',
       choices: [
         {
-          name: '🌐 Browser API  (Native, Fast, Free - Recommended)',
+          name: 'Browser speech recognition',
           value: 'browser',
           short: 'Browser API'
         },
         {
-          name: '☁️  Whisper Cloud  (Best Accuracy, Needs OpenAI Key)',
+          name: 'Whisper Cloud (OpenAI API key)',
           value: 'whisper',
           short: 'Whisper Cloud'
         },
         {
-          name: '🏠 Whisper Local  (Privacy-Focused, Offline)',
+          name: 'Whisper Local (whisper.cpp)',
           value: 'whisper-local',
           short: 'Whisper Local'
         }
@@ -149,7 +142,7 @@ async function run() {
   // Handle Whisper Cloud API Key if needed
   if (voiceProvider === 'whisper') {
     const existingKeys = config.get('apiKeys') || {};
-    if (!existingKeys.openai) {
+    if (provider !== 'openai' && !existingKeys.openai && !process.env.OPENAI_API_KEY) {
       console.log(chalk.yellow('\n⚠️  Whisper Cloud requires an OpenAI API key.\n'));
       const { openaiKey } = await inquirer.prompt([
         {
@@ -168,7 +161,7 @@ async function run() {
   }
 
   // ========== STEP 6: Startup Preference ==========
-  console.log(chalk.cyan.bold('\n🚀 Startup Settings\n'));
+  console.log(chalk.cyan.bold('\nLaunch at login\n'));
   const { startOnBoot } = await inquirer.prompt([
     {
       type: 'confirm',
@@ -180,7 +173,7 @@ async function run() {
   setupConfig.startOnBoot = startOnBoot;
 
   // ========== STEP 7: Plugin Selection ==========
-  console.log(chalk.cyan.bold('\n🧩 Plugins\n'));
+  console.log(chalk.cyan.bold('\nPlugins\n'));
   const PluginManager = require('./plugin-manager');
   const pm = new PluginManager();
   const allPlugins = pm.listPlugins();
@@ -203,8 +196,6 @@ async function run() {
   }
 
   // ========== Save Configuration ==========
-  console.log(chalk.cyan.bold('\n💾 Saving Configuration...\n'));
-
   const apiKeys = config.get('apiKeys') || {};
   apiKeys[setupConfig.provider] = setupConfig.apiKey;
   if (setupConfig.whisperKey) {
@@ -215,71 +206,24 @@ async function run() {
   config.set('aiProvider', setupConfig.provider);
   config.set('model', setupConfig.model);
   config.set('userName', setupConfig.userName);
-  config.set('voiceProvider', setupConfig.voiceProvider);
+  if (setupConfig.voiceProvider !== 'whisper-local') config.set('voiceProvider', setupConfig.voiceProvider);
+
+  if (setupConfig.voiceProvider === 'whisper-local') {
+    try {
+      await require('./whisper-setup').setup();
+    } catch (error) {
+      console.error(chalk.yellow(error.message));
+      setupConfig.voiceProvider = 'browser';
+      config.set('voiceProvider', setupConfig.voiceProvider);
+    }
+  }
   config.set('startOnBoot', setupConfig.startOnBoot);
   config.set('plugins', setupConfig.plugins);
   config.set('configured', true);
 
-  // Create/update .env for backward compatibility
-  if (setupConfig.provider === 'google') {
-    const envPath = path.join(__dirname, '..', '.env');
-    fs.writeFileSync(envPath, `GOOGLE_AI_API_KEY=${setupConfig.apiKey}\n`);
-  }
-
-  // ========== Summary ==========
-  console.log(chalk.green.bold('\n✅ Configuration Complete!\n'));
-  console.log(chalk.white('  ┌─────────────────────────────────────────┐'));
-  console.log(chalk.white('  │  📊 Configuration Summary              │'));
-  console.log(chalk.white('  ├─────────────────────────────────────────┤'));
-  console.log(chalk.white(`  │  🧠 AI Provider:    ${chalk.cyan(providerName.padEnd(22))}│`));
-  console.log(chalk.white(`  │  🤖 Model:          ${chalk.cyan(setupConfig.model.padEnd(22))}│`));
-  console.log(chalk.white(`  │  👤 Your Name:      ${chalk.cyan(setupConfig.userName.padEnd(22))}│`));
-  console.log(chalk.white(`  │  🎙️  Voice Engine:   ${chalk.cyan(setupConfig.voiceProvider.padEnd(22))}│`));
-  console.log(chalk.white(`  │  🚀 Startup:        ${chalk.cyan((setupConfig.startOnBoot ? 'Auto-start' : 'Manual').padEnd(22))}│`));
-  console.log(chalk.white(`  │  🧩 Plugins:        ${chalk.cyan(setupConfig.plugins.length.toString().padEnd(22))}│`));
-  console.log(chalk.white('  └─────────────────────────────────────────┘'));
-
-  console.log(chalk.gray('\n✨ Echo is ready to serve you!\n'));
-  console.log(chalk.gray('  Additional settings available via:'));
-  console.log(chalk.cyan('    echo-ai config'));
-  console.log(chalk.cyan('    echo-ai themes'));
-  console.log(chalk.cyan('    echo-ai workflows\n'));
-
-  // ========== Launch Echo ==========
-  const { spawn } = require('child_process');
-
-  // Setup Local Whisper if selected
-  if (setupConfig.voiceProvider === 'whisper-local') {
-    try {
-      const { setup: setupWhisper } = require('./whisper-setup');
-      console.log(chalk.yellow('🏠 Initializing Local Whisper environment...'));
-      await setupWhisper();
-    } catch (e) {
-      console.log(chalk.red('❌ Local Whisper setup failed. Configure manually via: echo-ai config'));
-    }
-  }
-
-  // Launch Documentation Hub
-  try {
-    const { startServer } = require('./docs-server');
-    console.log(chalk.yellow('📚 Launching Echo Documentation Hub...'));
-    startServer();
-  } catch (e) {}
-
-  // Launch Echo Agent UI
-  setTimeout(() => {
-    console.log(chalk.cyan('✨ Initializing Holographic Neural Interface...\n'));
-    const electron = require('electron');
-    const electronExecutable = process.platform === 'win32' ? 'electron.cmd' : 'electron';
-    const mainPath = path.join(__dirname, '..', 'main', 'main.js');
-
-    const child = spawn(electronExecutable, [mainPath], {
-      detached: true,
-      stdio: 'ignore',
-      shell: true
-    });
-    child.unref();
-  }, 1500);
+  console.log(chalk.green('\nSetup complete.'));
+  console.log(`Using ${providerName} with ${setupConfig.model}.`);
+  console.log('Run echo-ai start to open Echo.');
 }
 
 module.exports = { run };

@@ -1,7 +1,7 @@
 {
   "name": "echo-ai-agent",
-  "version": "1.0.74",
-  "description": "A desktop AI assistant with voice input, switchable model providers, and system actions.",
+  "version": "1.2.0",
+  "description": "A desktop assistant you can speak or type to.",
   "main": "main/main.js",
   "bin": {
     "echo-ai": "./cli.js"
@@ -39,7 +39,6 @@
   "keywords": [
     "ai",
     "assistant",
-    "jarvis",
     "voice-control",
     "desktop-assistant",
     "electron",
@@ -61,6 +60,6 @@
   "author": "Muhammad Usman",
   "license": "MIT",
   "engines": {
-    "node": ">=18.0.0"
+    "node": "^22.13.0 || >=24.0.0"
   }
 }

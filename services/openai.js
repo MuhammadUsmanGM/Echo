@@ -1,32 +1,19 @@
+const AI_MODELS = require('../scripts/ai-models');
+const readEventStream = require('./event-stream');
+const desktopTool = require('./tool-schema');
 const https = require('https');
 const MemoryManager = require("../scripts/memory-manager");
 const ConfigManager = require("../scripts/config-manager");
 
 class OpenAIBrain {
-    constructor(apiKey, customTools = [], modelName = "gpt-4o-mini") {
+    constructor(apiKey, customTools = [], modelName = AI_MODELS.openai.defaultModel) {
         this.apiKey = apiKey;
         this.modelName = modelName;
         this.memory = new MemoryManager();
         this.config = new ConfigManager();
         
         // Base system tools
-        this.baseTools = [
-            {
-                type: "function",
-                function: {
-                    name: "execute_system_command",
-                    description: "Execute a system action or shell command on the user's computer",
-                    parameters: {
-                        type: "object",
-                        properties: {
-                            command: { type: "string", description: "The command to run (e.g., 'start chrome', 'mkdir test', 'screenshot')" },
-                            args: { type: "array", items: { type: "string" }, description: "Arguments for the command" }
-                        },
-                        required: ["command"]
-                    }
-                }
-            }
-        ];
+        this.baseTools = [{ type: 'function', function: desktopTool }];
 
         // Convert custom Echo tools to OpenAI format
         this.customTools = customTools.map(tool => ({
@@ -47,11 +34,10 @@ class OpenAIBrain {
 
         // System Prompt
         const userName = this.config.get('userName') || 'Friend';
-        const systemPrompt = `You are Echo, a highly sophisticated, human-like AI agent. ` +
-                             `Your personality is professional, slightly witty, and exceptionally helpful. ` +
+        const systemPrompt = `You are Echo, a desktop assistant. ` +
                              `The person you are assisting is named ${userName}. Use this name naturally in conversation. ` +
                              `You have control over the user's system and can perform various tasks like opening apps, managing files, and searching the web. ` +
-                             `Keep your spoken responses concise, elegant, and ready for text-to-speech.`;
+                             `Use short, plain sentences that read well aloud.`;
 
         messages.push({ role: "system", content: systemPrompt });
 
@@ -97,7 +83,7 @@ class OpenAIBrain {
                     type: isBaseTool ? 'action' : 'plugin_action',
                     command: isBaseTool ? args.command : functionName,
                     args: isBaseTool ? (args.args || []) : args,
-                    text: response.text || "Processing your request, sir."
+                    text: response.text || "Working…"
                 };
             }
 
@@ -114,11 +100,8 @@ class OpenAIBrain {
             };
 
         } catch (error) {
-            console.error("OpenAI Processing Error:", error);
-            return {
-                type: 'speech',
-                text: "I apologize, sir. I'm having trouble connecting to the OpenAI neural network."
-            };
+            console.error('OpenAI request failed:', error.code || error.statusCode || error.name);
+            return { type: 'error', text: 'OpenAI could not respond. Check your connection, API key and model.' };
         }
     }
 
@@ -129,6 +112,8 @@ class OpenAIBrain {
                 messages: messages,
                 tools: tools,
                 tool_choice: "auto",
+                parallel_tool_calls: false,
+                ...(this.modelName === 'gpt-6-luna' ? { reasoning_effort: 'none' } : {}),
                 stream: true
             });
 
@@ -157,48 +142,30 @@ class OpenAIBrain {
                     return;
                 }
 
-                res.on('data', chunk => {
-                    const lines = chunk.toString().split('\n').filter(line => line.trim() !== '');
+                readEventStream(res, (parsed) => {
+                    const delta = parsed.choices?.[0]?.delta;
 
-                    for (const line of lines) {
-                        if (line.startsWith('data: ')) {
-                            const data = line.slice(6);
+                    if (!delta) return;
 
-                            if (data === '[DONE]') {
-                                continue;
-                            }
-
-                            try {
-                                const parsed = JSON.parse(data);
-                                const delta = parsed.choices[0]?.delta;
-
-                                if (!delta) continue;
-
-                                // Handle text content
-                                if (delta.content) {
-                                    fullText += delta.content;
-                                    if (onProgress) {
-                                        onProgress(delta.content);
-                                    }
-                                }
-
-                                // Handle tool calls
-                                if (delta.tool_calls) {
-                                    const tc = delta.tool_calls[0];
-                                    if (tc.function?.name) {
-                                        currentToolCall.name = tc.function.name;
-                                    }
-                                    if (tc.function?.arguments) {
-                                        currentToolCall.args += tc.function.arguments;
-                                    }
-                                }
-                            } catch (e) {
-                                // Log parse errors for debugging instead of silently ignoring
-                                console.warn('OpenAI stream JSON parse error:', e.message);
-                            }
+                    // Handle text content
+                    if (delta.content) {
+                        fullText += delta.content;
+                        if (onProgress) {
+                            onProgress(delta.content);
                         }
                     }
-                });
+
+                    // Handle tool calls
+                    if (delta.tool_calls?.length) {
+                        const tc = delta.tool_calls[0];
+                        if (tc.function?.name) {
+                            currentToolCall.name = tc.function.name;
+                        }
+                        if (tc.function?.arguments) {
+                            currentToolCall.args += tc.function.arguments;
+                        }
+                    }
+                }, reject);
 
                 res.on('end', () => {
                     // Parse tool call if present
@@ -220,7 +187,8 @@ class OpenAIBrain {
                 });
             });
 
-            req.on('error', (e) => reject(e));
+            req.on('error', reject);
+            req.setTimeout(60000, () => req.destroy(new Error('The provider request timed out.')));
             req.write(data);
             req.end();
         });
